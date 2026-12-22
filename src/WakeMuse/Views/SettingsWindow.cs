@@ -129,8 +129,16 @@ public sealed partial class SettingsWindow : Window
         var password = Theme.Password();
         if (_app.ReadBridgePassword() is { Length: > 0 } savedPassword) password.Password = savedPassword;
         var urlSave = Debounce(RelayTouched);
-        url.TextChanged += (_, _) => urlSave.Start();
-        email.TextChanged += (_, _) => urlSave.Start();
+        url.TextChanged += (_, _) =>
+        {
+            _app.Edit(s => s.BridgeUrl = url.Text.Trim(), save: false);
+            urlSave.Start();
+        };
+        email.TextChanged += (_, _) =>
+        {
+            _app.Edit(s => s.BridgeEmail = email.Text.Trim(), save: false);
+            urlSave.Start();
+        };
         var pwSave = Debounce(() =>
         {
             _app.SetBridgePassword(password.Password);

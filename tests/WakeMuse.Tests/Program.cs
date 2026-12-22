@@ -382,6 +382,54 @@ var scopeRoundTrip = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Seri
 Check("範囲は保存して読み直せる",
     scopeRoundTrip.AccessScopeEnabled && scopeRoundTrip.AccessFolders[0] == "C:\\work");
 
+// 設定画面は開いた時点の一覧を掴む。保存で一覧の実体が入れ替わると、
+// その後の追加・削除が保存済みの設定へ届かない
+var heldScope = new AppSettings
+{
+    AccessScopeEnabled = true,
+    AccessFolders = new() { "C:\\work" },
+    AccessApps = new() { "chrome" },
+    AccessShellCommands = new() { "git" },
+};
+var heldFolders = heldScope.AccessFolders;
+var heldApps = heldScope.AccessApps;
+var heldCommands = heldScope.AccessShellCommands;
+heldScope.Normalize(); // 別の経路の保存と同じ掃除
+heldFolders.Add("C:\\other");
+heldApps.Remove("chrome");
+heldCommands.Add("dotnet build");
+heldScope.Normalize();
+var heldReload = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(heldScope))!;
+Check("保存のあとも掴んだ一覧への追加が残る",
+    heldReload.AccessFolders.Contains("C:\\other")
+    && !heldReload.AccessApps.Contains("chrome")
+    && heldReload.AccessShellCommands.Contains("dotnet build"));
+Check("保存は一覧の実体を差し替えない",
+    ReferenceEquals(heldFolders, heldScope.AccessFolders)
+    && ReferenceEquals(heldApps, heldScope.AccessApps)
+    && ReferenceEquals(heldCommands, heldScope.AccessShellCommands));
+
+// 接続の URL とメール。値はダミー。パスワードは扱わない
+var bridge = new AppSettings
+{
+    BridgeUrl = "http://127.0.0.1:18090",
+    BridgeEmail = "app@example.invalid",
+};
+bridge.BridgeUrl = "http://127.0.0.1:18091";
+bridge.BridgeEmail = "relay@example.invalid";
+var bridgeReload = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(bridge))!;
+Check("URLとメールは保存して読み直せる",
+    bridgeReload.BridgeUrl == "http://127.0.0.1:18091"
+    && bridgeReload.BridgeEmail == "relay@example.invalid");
+var settingsUi = File.ReadAllText(Path.Combine(
+    Path.GetDirectoryName(Path.GetFullPath(args[0]))!, "..", "src", "WakeMuse", "Views", "SettingsWindow.cs"));
+Check("URLの編集は設定へ書く",
+    settingsUi.Contains("s.BridgeUrl = url.Text.Trim()")
+    && settingsUi.Contains("url.TextChanged"));
+Check("メールの編集は設定へ書く",
+    settingsUi.Contains("s.BridgeEmail = email.Text.Trim()")
+    && settingsUi.Contains("email.TextChanged"));
+
 // ── 下部の並び ── 位置は窓幅だけで決まる。要素の出し入れは入力に無いので、
 // パネルが出ても停止が出ても中央は動かない（2026-12-20 の崩れの再発防止）
 foreach (var w in new double[] { 400, 500, 560, 639, 640, 660, 700, 830, 940, 1280, 1920 })

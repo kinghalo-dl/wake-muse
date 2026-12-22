@@ -181,12 +181,25 @@ public sealed class AppSettings
         VoiceCommandContinuationWaitMs = Math.Clamp(VoiceCommandContinuationWaitMs, 300, 4000);
         CallReplyVolumePercent = Math.Clamp(CallReplyVolumePercent, 50, 400);
         CallMicGainPercent = Math.Clamp(CallMicGainPercent, 50, 600);
-        AccessFolders = CleanList(AccessFolders);
-        AccessApps = CleanList(AccessApps);
-        AccessShellCommands = CleanList(AccessShellCommands);
+        // 一覧の実体は差し替えない。設定画面は開いた時点の一覧を掴んで
+        // 追加・削除するので、保存のたびに別の一覧へ取り替えると、
+        // その後の編集が保存済みの設定へ届かなくなる
+        AccessFolders ??= new();
+        AccessApps ??= new();
+        AccessShellCommands ??= new();
+        KeepClean(AccessFolders);
+        KeepClean(AccessApps);
+        KeepClean(AccessShellCommands);
         BarColors = BarColorCatalog.Clean(BarColors);
         BarColorsDark = BarColorCatalog.Clean(BarColorsDark);
         BarColorsLight = BarColorCatalog.Clean(BarColorsLight);
+    }
+
+    static void KeepClean(List<string> items)
+    {
+        var cleaned = CleanList(items);
+        items.Clear();
+        items.AddRange(cleaned);
     }
 
     static List<string> CleanList(List<string>? items) =>
