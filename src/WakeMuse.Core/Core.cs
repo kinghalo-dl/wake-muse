@@ -298,6 +298,33 @@ public static class ChatUrl
         && (u.Host.Equals("muse.ai", StringComparison.OrdinalIgnoreCase)
             || u.Host.EndsWith(".muse.ai", StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>
+    /// 既定のブラウザへ渡すリンクか。muse.ai のチャットから外のサイトへ
+    /// 出るときだけ true。ログインの途中（転送、ログイン用のページ、
+    /// そこから先の遷移）を外へ出すとログインが完了しないので中に残す。
+    /// </summary>
+    public static bool OpensInBrowser(string? target, string? from, bool newWindow, bool redirected)
+    {
+        if (!Uri.TryCreate(target, UriKind.Absolute, out var u)
+            || u.Scheme is not ("http" or "https")) return false;
+        if (IsMuseUrl(target) || IsLoginPage(u) || redirected) return false;
+        return newWindow || Uri.TryCreate(from, UriKind.Absolute, out var f)
+            && f.Host.Equals("muse.ai", StringComparison.OrdinalIgnoreCase);
+    }
+
+    // Facebook と Instagram は普通のリンク先にもなるので、ログイン用の道だけを見る
+    static bool IsLoginPage(Uri u)
+    {
+        if (u.Scheme != "https") return false;
+        var host = u.Host.ToLowerInvariant();
+        if (host is "auth.meta.com" or "accounts.meta.com" or "accounts.google.com" or "appleid.apple.com")
+            return true;
+        return host is "www.facebook.com" or "m.facebook.com" or "facebook.com"
+                or "www.instagram.com" or "instagram.com"
+            && Regex.IsMatch(u.AbsolutePath, @"^/(aymh|login|oidc|oauth|accounts/login|(v[\d.]+/)?dialog/oauth)(/|\.php|$)",
+                RegexOptions.IgnoreCase);
+    }
+
     public static string BuildThreadUrl(string template, string chatId) =>
         template.Replace("{chat_id}", Uri.EscapeDataString(chatId), StringComparison.OrdinalIgnoreCase)
                 .Replace("{id}", Uri.EscapeDataString(chatId), StringComparison.OrdinalIgnoreCase);

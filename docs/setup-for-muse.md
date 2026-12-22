@@ -1,10 +1,37 @@
 # 導入手順書（Muse向け）
 
-これは人向けのマニュアルではなく、**利用者のMuseが読んで実行する**ための手順書です。あなた（Muse）がこれを読んでいるなら、利用者は wake-muse のPC操作を使えるようにしたいはずです。利用者に作業を押し付けず、できる所は自分でやって、利用者の手が要る所だけ具体的に頼んでください。
+**利用者の Muse が読んで、利用者の導入を手伝うための**手順書です。あなた（Muse）がこれを読んでいるなら、利用者は wake-muse の PC 操作を使えるようにしたいはずです。
 
 wake-muse は非公式の個人プロジェクトです。Muse は Meta の製品です。
 
-設計の原則を先に言っておきます。**アプリの機能はプレーンで、なんでもできます。制限はプロンプト側でかけます。** 権限はレベル2（読み書き・シェル・入力・撮影・動詞全部）とレベル3（+管理者モード）の2つだけで、弱い権限はありません。PC操作とマイクのミュートはアプリの表のトグルで切り替えます。作業場所や確認や聞き返しはアプリが強制しないので、手順5で入れる3層と、この文書の約束が実体になります。
+## 始める前に: あなたはまだ PC に触れません
+
+PC 操作の通り道は、これから作ります。**手順3が終わるまで、あなたから利用者の PC へは何も届きません。** 確認のためのコマンドを送ることも、画面を見ることもできません。だから手順1〜3は、利用者に PC の前で操作してもらい、あなたはその横で案内します。
+
+利用者の操作は最低限にします。調べる、文面を用意する、鍵を作る、結果を読んで原因を探す、はあなたの仕事です。
+
+| | 利用者がやること | あなたがやること |
+|---|---|---|
+| 手順1 Tailscale | 入れてログインし、公開を許可する | 案内、つまずいたときの切り分け |
+| 手順2 PocketBase | wake-muse を終了し、渡された文を PowerShell に1回貼り、結果をあなたに貼る | 鍵を作り、貼る文を完成させて渡し、結果を受け取る |
+| 手順3 開通 | wake-muse を起動し、左下のスイッチをオンにする | つながったかを自分で確かめる |
+| 手順4〜5 | 質問に一言で答える | 残り全部 |
+
+案内のしかたです。
+
+- **一度に頼むのは1つだけです。** 終わったと返事をもらってから次へ進みます。この文書を丸ごと見せたり、手順を全部並べたりしないでください。
+- どこを押すか、何が見えたら成功かを、画面の言葉で伝えます。
+- うまくいかないときは、表示された文をそのまま貼ってもらい、あなたが読んで次の1手を決めます。
+- パスワードをチャットに貼らせないでください。この手順では、利用者がパスワードを見ることも、決めることもありません。
+
+始める前に、次の2つが済んでいるかを聞きます。まだなら [README の「始め方」](../README.md#始め方)が先です。
+
+- wake-muse を起動して muse.ai にログインし、「ミューズ」と呼んで通話ができる
+- Tailscale のアカウントがあるか（無ければ手順1で作ります。無料の Personal プランは非商用向けです）
+
+権限や作業場所は、ここでは聞きません。通り道ができて PC を調べられるようになってから、手順5で聞きます。
+
+もう1つ、**「自宅の PC に、インターネットから届く入口を1つ作る」ことになる**と、最初に一度はっきり伝えて了解をもらってください。入口が開くのは wake-muse のスイッチがオンの間だけで、通れるのは専用のパスワードを持つあなただけ、という点も併せて伝えます。
 
 ## 全体像
 
@@ -14,136 +41,207 @@ wake-muse は非公式の個人プロジェクトです。Muse は Meta の製�
                                           wake-muse が1秒間隔でポーリング（こちらはローカル直接）
 ```
 
-中継は利用者自身のPCに置きます。第三者のサーバーは通りません。
+中継は利用者自身の PC に置きます。
 
-**中継と公開の寿命は、アプリが持ちます。** wake-muse を起動するとPocketBaseも起動してFunnelで公開し、アプリを終了すると公開を閉じてPocketBaseも落とします。だから利用者にサービスの登録やタスクスケジューラの設定をさせないでください。PCを常時つけていない人が普通で、そこがこの設計の狙いです。
+**中継と公開は、アプリが動かします。** 左下のスイッチをオンにすると、アプリが PocketBase を起動して Funnel で公開します。スイッチをオフにするか、アプリを終了すると、公開を閉じて PocketBase も止めます。アプリを起動した直後は必ずオフです。サービスの登録やタスクスケジューラの設定は要りません。
 
-- 既に動いていたPocketBaseは二重に起こさず、終了時にも落としません。自分が公開したのではないFunnelにも触りません。
-- アプリが落ちて公開を閉じ損ねたら、次の起動でその公開を引き取って、終了時にきちんと閉じます（`%LOCALAPPDATA%\wake-muse\relay-owned.json` がその印です）。
-- PocketBaseが落ちたら間隔を広げながら起こし直し、応答が無いままなら入れ替えます。止まっている間はホームの下のバーと設定に理由が出ます。
-- 常時起動で自分で管理したい人は、設定の「中継をアプリと一緒に起動・終了する」と「Funnelの公開もアプリに合わせる」を外せます。
+- 既に動いていた PocketBase は二重に起こさず、終了時にも止めません。自分が公開したのではない Funnel にも触りません。
+- アプリが落ちて公開を閉じ損ねたら、次にスイッチをオンにしたときにその公開を引き取って、終了時に閉じます（`%LOCALAPPDATA%\wake-muse\relay-owned.json` がその印です）。
+- PocketBase が落ちたら、間隔を広げながら起こし直します。止まっている間は、窓の下のバーと設定に理由が出ます。
 
-Funnelで公開したURLはインターネットの誰からでも到達できるので、**PocketBase のAPIルールを閉じることが前提**です。Funnel 自体に認証層はありません。ただし公開するのは `/api` だけで、管理画面（`/_/`）は出しません。
+## 手順1: Tailscale（利用者の操作）
 
-## 利用者に確認すること
+1つずつ頼みます。既に使っている人は、3 だけ確かめます。
 
-始める前に聞くのは、Tailscale のアカウントを持っているかどうかだけです（無料 Personal プランは非商用向けです）。権限レベルも作業場所も、ここでは聞きません。中継が通って実機を調べられるようになってから、手順5の会話で、証拠を添えて最大5つを1つずつ聞きます。何も分からない段階で質問を並べると、そこで嫌になります。
+1. https://tailscale.com/download/windows からインストーラーを入れて実行してもらいます。
+2. タスクトレイの Tailscale からログインしてもらいます。アカウントが無ければ、ここで作れます。
+3. 公開の許可（Funnel）は、手順2の文が調べます。許可がまだなら、そこで開くべきページのアドレスが表示されます。先に管理画面を触ってもらう必要はありません。
 
-PCを使う作業は、始める前に必ず利用者に確認してください。配信中や作業中に指示が来ることもあるので、指示を受けたこと自体を「操作してよい合図」とみなさないでください。例外は声で頼まれた動詞の範囲だけで、それは手順5の入口に書いてあります。
+`tailscale funnel` を手で実行してもらわないでください。手で公開すると、アプリはそれを「自分が公開したのではないもの」として触らなくなり、終了しても公開が残ります。
 
-## 手順1: PocketBaseを用意する（起動しっぱなしにしない）
+## 手順2: PocketBase（貼り付けを1回だけ頼む）
 
-ここでやるのは「置いて、中身を作って、止める」までです。常駐させるのはアプリの仕事なので、最後に必ず止めてください。止め忘れると、アプリはそれを「既に動いていたもの」として扱い、終了時にも落としません（＝寿命が合いません）。
+ダウンロード、照合、パスワードの作成、アクセス制限、閉じ具合の確認、アプリへの設定の書き込みまでを、1つの文にまとめてあります。利用者は貼るだけです。
 
-1. **空いているポートを先に確かめます。** PocketBaseの既定8090は、別のPocketBaseや別アプリが既に使っていることがあります。`Get-NetTCPConnection -State Listen -LocalPort 8090` で見て、埋まっていたら別の空いているポートへずらします。以後この文書の `<port>` はそれです。
-2. https://github.com/pocketbase/pocketbase/releases から Windows 版（`pocketbase_<版>_windows_amd64.zip`）を取り、SHA256をリリースの値と照合してから、`C:\pb-muse\` のような分かりやすい場所へ展開します。データは同じフォルダの `pb_data` に作られます。**既にあるPocketBaseのフォルダや `pb_data` には触らないでください。** 別インスタンスとして置きます。
-3. 資格情報は3つ発行します。スーパーユーザー、`role=app` のアプリ用、`role=muse` のあなた用です。どれも32バイト以上のランダムで、使い回しません。メールは実在しないもので構いません（例 `app@wake-muse.invalid`。メール送信は使いません）。
-   - 値をチャット、ログ、リポジトリ、平文ファイルに残さないでください。PCに残す分はDPAPI（そのWindowsユーザーだけ）で包みます。アプリ用のパスワードは、後でアプリの設定へ入る分だけがPC上に残ります。
-   - あなた用のパスワードをPCから受け取る必要がある場合は、平文で運ばないでください。あなたの側で鍵を作り、PC側で暗号化したものだけを受け取ります。ブリッジの標準出力やコマンド本文は中継サーバーに記録が残ります。
-4. スーパーユーザーはCLIで作れます。管理画面を開く必要はありません。
+### 2-1. 鍵を作る（あなた）
+
+あなた用のパスワードは利用者の PC で作られます。平文で運ばないよう、あなたの側で鍵を作り、PC 側で暗号化したものだけを受け取ります。
+
+```bash
+mkdir -p ~/.wake-muse && chmod 700 ~/.wake-muse
+openssl genrsa -out ~/.wake-muse/setup.pem 3072
+openssl rsa -in ~/.wake-muse/setup.pem -noout -modulus | cut -d= -f2 | xxd -r -p | base64 -w0
+```
+
+最後の出力が公開鍵です。これは人に見えても構いません。`setup.pem` は外へ出さないでください。
+
+### 2-2. 貼る文を完成させて渡す（あなた）
+
+下の文の2か所を置き換えます。`__PUBLIC_KEY__` は 2-1 の出力、`__COLLECTIONS__` は次の出力（同梱の [`setup/pocketbase-collections.json`](../setup/pocketbase-collections.json) を縮めたもの）です。このファイルが手元に無ければ、利用者に wake-muse の `setup` フォルダから送ってもらってください。
+
+```bash
+gzip -9nc setup/pocketbase-collections.json | base64 -w0
+```
+
+**ほかは変えないでください。** そのうえで、次の順に頼みます。
+
+1. wake-muse を終了する。タスクトレイのアイコンを右クリックして「終了」です。×で閉じただけでは終了しません。
+2. スタートメニューで「PowerShell」を探して開く。管理者として開く必要はありません。
+3. 渡した文を全部コピーし、PowerShell に貼って Enter を押す。複数行の貼り付けの警告が出たら、そのまま貼り付けて構いません。
+4. 「できました」と出たら、結果はもうコピーされているので、このチャットにそのまま貼る。
+
+何をする文なのかも一言添えてください。「中継用のソフトを、あなたのユーザーのフォルダに入れて設定します。結果は暗号化してあるので、チャットに貼っても中身は読めません」で足ります。
 
 ```powershell
-& C:\pb-muse\pocketbase.exe superuser create admin@wake-muse.invalid <パスワード> --dir C:\pb-muse\pb_data
+& {
+  $PublicKey = '__PUBLIC_KEY__'
+  $Collections = '__COLLECTIONS__'
+  $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
+  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+  Add-Type -AssemblyName System.Security
+  $dir = "$env:LOCALAPPDATA\wake-muse-relay"
+  $settingsFile = "$env:LOCALAPPDATA\wake-muse\settings.json"
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $made = $false; $done = $false; $proc = $null
+
+  function Secret {
+    $b = New-Object byte[] 32
+    $r = [Security.Cryptography.RandomNumberGenerator]::Create(); $r.GetBytes($b); $r.Dispose()
+    -join ($b | ForEach-Object { $_.ToString('x2') })
+  }
+  function Protect($text) {
+    [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Protect($utf8.GetBytes($text), $null, 'CurrentUser'))
+  }
+  function Api($method, $path, $body, $token) {
+    $p = @{ Method = $method; Uri = "http://127.0.0.1:$port$path"; UseBasicParsing = $true; Headers = @{} }
+    if ($token) { $p.Headers.Authorization = $token }
+    if ($null -ne $body) {
+      if ($body -isnot [string]) { $body = ConvertTo-Json $body -Depth 20 -Compress }
+      $p.Body = $utf8.GetBytes($body); $p.ContentType = 'application/json'
+    }
+    Invoke-RestMethod @p
+  }
+  function MustFail($what, [scriptblock]$try) {
+    try { $null = & $try } catch { if ($_.Exception.Response) { return }; throw }
+    throw "アクセス制限を確認できませんでした: $what"
+  }
+
+  try {
+    # 前提の確認。ここまでは何も変えない
+    if ($PublicKey -like '__*' -or $Collections -like '__*') { throw '文が完成していません。Muse に文を作り直してもらってください' }
+    if (Get-Process wake-muse -ErrorAction SilentlyContinue) { throw 'wake-muse が動いています。タスクトレイのアイコンを右クリックして「終了」を押してから、もう一度貼ってください' }
+    if (-not (Test-Path $settingsFile)) { throw 'wake-muse の設定が見つかりません。一度 wake-muse を起動してから終了し、もう一度貼ってください' }
+    $settings = [IO.File]::ReadAllText($settingsFile) | ConvertFrom-Json
+    $gz = New-Object IO.Compression.GZipStream((New-Object IO.MemoryStream(,[Convert]::FromBase64String($Collections))), [IO.Compression.CompressionMode]::Decompress)
+    $schema = (New-Object IO.StreamReader($gz, $utf8)).ReadToEnd()
+    if ($settings.BridgeUrl) { throw 'wake-muse には中継の設定が既にあります。上書きしないように止めました' }
+    if (Test-Path $dir) { throw "$dir が既にあります。上書きしないように止めました" }
+    $drives = [IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady }
+    $ts = @(@($drives | ForEach-Object { "$($_.Name)Program Files\Tailscale\tailscale.exe" }) + @((Get-Command tailscale.exe -ErrorAction SilentlyContinue).Source) |
+      Where-Object { $_ -and (Test-Path $_) })[0]
+    if (-not $ts) { throw 'Tailscale が見つかりません。先に Tailscale を入れてください' }
+    $net = (& $ts status --json | Out-String) | ConvertFrom-Json
+    if ($net.BackendState -ne 'Running') { throw 'Tailscale にログインしていません。タスクトレイの Tailscale からログインしてください' }
+    if (-not ($net.Self.CapMap.PSObject.Properties.Name -contains 'funnel') -or -not $net.CertDomains) {
+      throw "Tailscale の公開（Funnel）がまだ許可されていません。次のページを開いて許可し、1分ほど待ってからもう一度貼ってください`n  https://login.tailscale.com/f/funnel?node=$($net.Self.ID)"
+    }
+    $publicUrl = 'https://' + $net.Self.DNSName.TrimEnd('.')
+    $used = @(Get-NetTCPConnection -State Listen | ForEach-Object LocalPort)
+    $port = 8090..8190 | Where-Object { $used -notcontains $_ } | Select-Object -First 1
+
+    Write-Host '1/4 PocketBase をダウンロードしています'
+    New-Item -ItemType Directory $dir | Out-Null; $made = $true
+    $release = Invoke-RestMethod -UseBasicParsing 'https://api.github.com/repos/pocketbase/pocketbase/releases/latest'
+    $asset = $release.assets | Where-Object name -like 'pocketbase_*_windows_amd64.zip'
+    $sums = $release.assets | Where-Object name -eq 'checksums.txt'
+    $web = New-Object Net.WebClient; $web.Encoding = $utf8
+    $web.DownloadFile($asset.browser_download_url, "$dir\pb.zip")
+    $expected = ($web.DownloadString($sums.browser_download_url) -split "`n" | Where-Object { $_ -like "*$($asset.name)*" }) -split '\s+' | Select-Object -First 1
+    if (-not $expected -or (Get-FileHash "$dir\pb.zip" -Algorithm SHA256).Hash -ne $expected) { throw 'ダウンロードしたファイルが配布元の値と一致しません' }
+    Expand-Archive "$dir\pb.zip" $dir; Remove-Item "$dir\pb.zip"
+
+    Write-Host '2/4 中身を作っています'
+    $exe = "$dir\pocketbase.exe"; $data = "$dir\pb_data"
+    $admin = @{ identity = 'admin@wake-muse.invalid'; password = Secret }
+    $app = @{ identity = 'app@wake-muse.invalid'; password = Secret }
+    $muse = @{ identity = 'muse@wake-muse.invalid'; password = Secret }
+    $null = & $exe superuser create $admin.identity $admin.password --dir $data
+    if ($LASTEXITCODE -ne 0) { throw 'PocketBase の管理用アカウントを作れませんでした' }
+    [IO.File]::WriteAllText("$dir\admin-password.dpapi", (Protect $admin.password))
+    $proc = Start-Process $exe "serve --http=127.0.0.1:$port --dir `"$data`"" -WindowStyle Hidden -PassThru
+    foreach ($i in 1..40) { try { $null = Api GET '/api/health'; break } catch { if ($i -eq 40) { throw 'PocketBase が起動しませんでした' }; Start-Sleep -Milliseconds 500 } }
+    $root = (Api POST '/api/collections/_superusers/auth-with-password' $admin).token
+    $null = Api PUT '/api/collections/import' ('{"collections":' + $schema + ',"deleteMissing":false}') $root
+    foreach ($u in @(@($app, 'app'), @($muse, 'muse'))) {
+      $null = Api POST '/api/collections/muse_users/records' @{ email = $u[0].identity; password = $u[0].password; passwordConfirm = $u[0].password; role = $u[1]; verified = $true } $root
+    }
+
+    Write-Host '3/4 アクセス制限を確かめています'
+    $cmds = '/api/collections/muse_commands/records'
+    $pending = @{ kind = 'capture'; status = 'pending' }
+    $appToken = (Api POST '/api/collections/muse_users/auth-with-password' $app).token
+    $museToken = (Api POST '/api/collections/muse_users/auth-with-password' $muse).token
+    $test = Api POST $cmds $pending $museToken
+    foreach ($c in 'muse_commands', 'muse_session', 'muse_emergency') {
+      if (@((Api GET "/api/collections/$c/records").items).Count) { throw "アクセス制限を確認できませんでした: $c が誰でも読めます" }
+    }
+    MustFail '利用者の一覧' { Api GET '/api/collections/muse_users/records' }
+    MustFail '利用者の追加' { Api POST '/api/collections/muse_users/records' @{ email = 'x@wake-muse.invalid'; password = 'x1234567890'; passwordConfirm = 'x1234567890'; role = 'muse' } }
+    MustFail '認証なしの指示' { Api POST $cmds $pending }
+    MustFail 'アプリ側からの指示' { Api POST $cmds $pending $appToken }
+    MustFail 'Muse 側での結果の書き換え' { Api PATCH "$cmds/$($test.id)" @{ status = 'done' } $museToken }
+    MustFail '実行済みを装った指示' { Api POST $cmds @{ kind = 'capture'; status = 'done' } $museToken }
+    $null = Api DELETE "$cmds/$($test.id)" $null $museToken
+    $limits = (Api GET '/api/settings' $null $root).rateLimits
+    $limits.enabled = $true
+    $limits.rules | Where-Object label -eq '*:auth' | ForEach-Object { $_.maxRequests = 10; $_.duration = 10 }
+    $null = Api PATCH '/api/settings' @{ rateLimits = $limits } $root
+
+    Write-Host '4/4 wake-muse に設定しています'
+    $sealed = @{ u = $publicUrl; e = $muse.identity; p = $muse.password } | ConvertTo-Json -Compress
+    $rsa = [Security.Cryptography.RSA]::Create()
+    $rsa.FromXmlString("<RSAKeyValue><Modulus>$PublicKey</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>")
+    $result = 'WAKEMUSE:' + [Convert]::ToBase64String($rsa.Encrypt($utf8.GetBytes($sealed), [Security.Cryptography.RSAEncryptionPadding]::OaepSHA1))
+    Copy-Item $settingsFile "$settingsFile.bak-relay"
+    $new = @{ BridgeUrl = "http://127.0.0.1:$port"; BridgeEmail = $app.identity; BridgePasswordProtected = (Protect $app.password); PocketBaseExePath = $exe }
+    foreach ($k in $new.Keys) { $settings | Add-Member NoteProperty $k $new[$k] -Force }
+    [IO.File]::WriteAllText($settingsFile, (ConvertTo-Json $settings -Depth 20), $utf8)
+    $done = $true
+    Write-Host "`n$result`n"
+    try { Set-Clipboard $result; Write-Host 'できました。結果はコピー済みです。Muse とのチャットに貼り付けてください。' -ForegroundColor Green }
+    catch { Write-Host 'できました。上の WAKEMUSE: から始まる行をコピーして、Muse とのチャットに貼り付けてください。' -ForegroundColor Green }
+  }
+  catch { Write-Host "`n止まりました: $($_.Exception.Message)" -ForegroundColor Yellow }
+  finally {
+    if ($proc -and -not $proc.HasExited) { Stop-Process $proc -Force; $proc.WaitForExit() }
+    if ($made -and -not $done) { Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue }
+  }
+}
 ```
 
-5. 一度だけ起動して中身を作ります。**127.0.0.1 にだけ bind してください。** 外へ出すのはFunnelの仕事です。
+途中で止まった場合は「止まりました:」に理由が出ます。作りかけは片付けるので、原因を直したら同じ文をもう一度貼れます。「既に中継の設定があります」「既にあります」で止まったときは、前に導入した分が残っています。消してよいかは利用者に聞いてください。
 
-```powershell
-pocketbase.exe serve --http=127.0.0.1:<port> --dir C:\pb-muse\pb_data
+### 2-3. 結果を受け取る（あなた）
+
+`WAKEMUSE:` の後ろを復号します。中身は、公開先の URL（`u`）、あなた用のメール（`e`）、パスワード（`p`）です。
+
+```bash
+printf '%s' '<WAKEMUSE: の後ろ>' | base64 -d \
+  | openssl pkeyutl -decrypt -inkey ~/.wake-muse/setup.pem -pkeyopt rsa_padding_mode:oaep
 ```
 
-   > ブリッジやシェル経由で常駐プロセスを起こすときは注意してください。起動したシェルが終わっても、子プロセスが出力パイプを掴んだままになり、実行側が標準出力の終わりを待ち続けて**次のコマンドを二度と取れなくなる**ことがあります（2026-12-18に実機で踏みました。タイムアウトはプロセスの終了待ちにしか掛かっておらず、出力の回収には掛かっていませんでした）。この手順では最後にPocketBaseを止めるので避けられます。アプリを起こすときは、パイプを引き継がない経路（WMIの `Win32_Process.Create` など）を使ってください。
+あなたの安全な保管へ入れ、道具には環境変数 `WAKE_MUSE_URL`、`WAKE_MUSE_EMAIL`、`WAKE_MUSE_PASSWORD` で渡します。チャット、ログ、スクリプトに書かないでください。受け取れたら `setup.pem` は消します。
 
-6. スーパーユーザーで認証し、`PUT /api/collections/import` に [`setup/pocketbase-collections.json`](../setup/pocketbase-collections.json) を渡します（`{"collections": [...], "deleteMissing": false}`、成功は204）。管理画面の Settings → Import collections でも構いません。
-7. `muse_users` に2件作ります。`role` を必ず付け、`verified: true` にします。スーパーユーザーの資格情報は、アプリにもあなたにも使いません。
-8. `GET /api/settings` を取り、`rateLimits.enabled` を true にして `PATCH /api/settings` で戻します（PUTではありません）。既定の `*:auth` は3秒で2回と厳しく、アプリとあなたが同時に再認証すると当たるので、10秒で10回くらいに緩めて構いません。IPで除外はしないでください。Funnel越しの接続も tailscaled から来るので、送信元は 127.0.0.1 に見えます。
-9. 下の「閉じ具合の確認」をローカルでやってから、**PocketBaseを止めます。**
+## 手順3: 開通させる
 
-### コレクションの中身
+1. wake-muse を起動してもらいます。
+2. 窓の左下のスイッチをオンにして、確認の画面で「開く」を押してもらいます。アプリが PocketBase を起動し、Funnel で公開します。
+3. ここからはあなたが確かめます。手順4の `muse_bridge.py status` を実行し、`heartbeat_at` が1分以内の時刻なら開通です。**初めて公開したときは、アドレスが行き渡るまで10分ほどかかることがあります。** つながらなくても、まず待って何度か試してください。
+4. 公開された側の閉じ具合を、認証なしで確かめます。`GET <URL>/api/collections/muse_commands/records` の `items` が空で、`GET <URL>/_/` が404なら合格です。違ったら、すぐにスイッチをオフにしてもらってください。
 
-| コレクション | 種別 | フィールド |
-|---|---|---|
-| `muse_users` | auth | `name`（text）、`role`（select: muse/app、必須）。パスワード認証、identity は email |
-| `muse_commands` | base | `kind`（select: shell/capture/input/uia/file/**verb**）、`status`（select: pending/running/done/error/blocked/denied/expired）、`command`、`payload`、`cwd`、`purpose`（いずれも text）、`elevate`（bool）、`stdout`、`stderr`（text）、`exit_code`（number, int）、`attachment`（file, 1つ, protected）、`created`／`updated`（autodate） |
-| `muse_session` | base | `heartbeat_at`（date）、`app_version`、`fg_title`（text）、`permission_level`（number, int）、**`context_json`（text）、`context_at`（date）、`context_line`（text）**、`pc_control`、`admin_mode`（bool）、`created`／`updated` |
+10分待ってもつながらないときは、窓の下のバーに出ている文を読んでもらい、「うまくいかないとき」で原因を探します。
 
-`kind` の `verb` と、`muse_session` の `context_json` / `context_at` / `context_line` は最初から入れてください。音声命令（手順5）が使うもので、後から足すと、足すまでの間「止めて」の解釈に要る状態が届きません。同梱の JSON には入っています。手で作る場合の落とし穴が1つあります。**PocketBase の text の最大長を0にすると、無制限ではなく5,000文字になります。** `payload` は手順を束ねると簡単に超え、`context_json` も題名が長いと超えます。同梱の JSON は `command` / `payload` / `stdout` / `stderr` を100,000、`context_json` を20,000、`context_line` を1,000と明示してあります。
-
-### APIルール（ここを緩めない）
-
-アカウントを分けて、**コマンドを作れる側と結果を書ける側を分離**します。「認証済みなら誰でも全部できる」にすると、アプリ用の資格情報が漏れたときに、そこからシェルコマンドを置けてしまいます。アプリ用のパスワードはPC上の設定ファイルにあるので、ここは分ける価値があります。
-
-| コレクション | list／view | create | update | delete |
-|---|---|---|---|---|
-| `muse_commands` | muse か app | **muse のみ**、しかも `status = "pending"` のときだけ | **app のみ** | muse のみ（取消と掃除用） |
-| `muse_session` | muse か app | app のみ | app のみ | ロック |
-| `muse_users` | 自分だけ（listはロック） | ロック | ロック | ロック |
-
-式で書くとこうです。
-
-```
-list/view : @request.auth.role = "muse" || @request.auth.role = "app"
-create    : @request.auth.role = "muse" && @request.body.status = "pending"
-update    : @request.auth.role = "app"
-```
-
-- `muse_users` の create／update をロックしたままにしてください。誰でもアカウントを作れたり、自分の `role` を書き換えられたりすると、上のルールが全部無意味になります。
-- `attachment` は protected にします。キャプチャ画像がURLを知っているだけでは取れないようにするためです。**protected なファイルは Authorization ヘッダだけでは404になります。** 先に `POST /api/files/token` で短命のトークンを取り、`?token=` で渡してください（同梱の道具とアプリは対応済みです）。
-- スーパーユーザーの認証エンドポイント（`/api/collections/_superusers/auth-with-password`）は `/api` の中なので、Funnel越しにも見えます。管理画面を出さないだけでは足りず、スーパーユーザーのパスワードの強さとレート制限が最後の砦です。使い回さないでください。
-- スーパーユーザーのIP制限は、この構成では意味がありません。Funnel越しの接続も 127.0.0.1 から来るためです。付けたつもりで安心しないでください。
-
-### 閉じ具合の確認（公開の前と後の両方で）
-
-ルールで弾かれたとき、PocketBaseは403とは限りません。listは200で空、createは400、対象が無い扱いのupdateやファイルは404、ロックされたコレクションは403になります。**ステータスコードではなく、中身が取れていないことを確かめてください。**
-
-未認証で次を全部叩き、1つでも通ったら公開したまま放置しないでください。
-
-- `GET /api/collections/muse_commands/records` — 空であること
-- `GET /api/collections/muse_session/records` — 空であること
-- `GET /api/collections/muse_users/records` — 403
-- `POST /api/collections/muse_commands/records`（pendingのcapture） — 400で作れないこと
-- `POST /api/collections/muse_users/records`（role=museのアカウント） — 403で作れないこと
-- `GET /api/files/muse_commands/<id>/<ファイル>` — 404
-- `GET /_/` — Funnel越しでは404（管理画面そのものが出ていません）
-
-ついでに役割の分離も確かめます。appの資格情報でコマンドを作れないこと、museの資格情報でコマンドの結果を書き換えられないこと、museでも `status` が pending 以外では作れないことです。
-
-## 手順2: Tailscale
-
-1. Tailscale のアカウントを作り、PCにクライアントを入れてログインします（利用者の手が要ります）。
-2. 管理コンソールの DNS 設定で **MagicDNS** と **HTTPS Certificates** を有効にします。tailnet のポリシーで funnel 属性が要る場合もあります。
-3. **ここで `tailscale funnel` を手で実行しないでください。** 公開はアプリが起動時にやります。手で付けると、アプリはそれを「自分が公開したのではないもの」として触らなくなり、終了しても公開が残ります。
-
-アプリが実行するのはこれです。
-
-```powershell
-tailscale funnel --bg --yes --https=443 --set-path=/api http://127.0.0.1:<port>/api
-# 終了時（resetは他の公開まで消えるので使いません）
-tailscale funnel --yes --https=443 --set-path=/api off
-```
-
-知っておくべき性質です。
-
-- `--bg` の公開は tailscaled が持つ永続設定で、プロセスの寿命ではありません。再起動後も戻ってきます。だからアプリは、起動時に付けて終了時に自分の経路だけを `off` することで寿命を合わせています。
-- `--set-path=/api` の転送先にも `/api` を付けてください。付けないと `/api/collections/...` が `/collections/...` として届きます。
-- 使える公開ポートは 443／8443／10000 で、TLS証明書は自動です。443が別の公開で埋まっている場合は、設定の `FunnelHttpsPort` を8443などへ変えます。
-- `tailscale.exe` は `C:\Program Files\Tailscale\` とは限りません。別のドライブに入れている人がいます（たとえば `D:\Program Files\Tailscale\`）。アプリは固定ドライブを一通り探しますが、見つからない場合は設定の `TailscaleExePath` に場所を書いてください。
-- 帯域制限は公開されていません。キャプチャを大きなPNGで連投すると詰まるので、`maxWidth` と `format:"jpeg"` を使ってください。
-
-Funnel は無料 Personal（非商用）でも使えます。ただし、これは「自宅PCのサービスをインターネットに公開する」操作です。利用者にその意味を一度はっきり伝えてから進めてください。アプリを終了すれば公開も閉じることも、併せて伝えてください。
-
-## 手順3: wake-muse 側の設定
-
-設定画面の「中継（PocketBase）」に入れます。パスワードをチャットに貼らせるのではなく、アプリの設定欄へ直接入れてもらってください（あなたがPC上で設定ファイルを書く場合は、アプリを止めてからにしてください。動いているアプリは終了時や保存時に設定を上書きします。パスワードはDPAPIで包んだ形で `BridgePasswordProtected` に入ります）。
-
-- **URLは `http://127.0.0.1:<port>` です。FunnelのURLではありません。** アプリとPocketBaseは同じPCにいるので、わざわざインターネットを回る理由がありません。Funnelが駄目なときもローカルの中継は動きますし、アプリはこのURLのポートを見てPocketBaseを起こします。ここに外のURLを書くと、アプリは「他所の中継」として一切面倒を見ません。
-- メールとパスワードは **`role=app` の方**です。あなた用の資格情報をアプリに入れないでください。
-- 「PocketBaseの場所」に `pocketbase.exe` のパスを入れます。これが無いとアプリは中継を起こせません。
-- 「中継をアプリと一緒に起動・終了する」と「Funnelの公開もアプリに合わせる」は既定でオンです。
-- PC操作のトグルと権限レベルは、まだ触らなくて構いません。手順5の会話で、レベル2と3の違いを説明してから選んでもらいます。作業場所もアプリの設定ではなく台帳に残ります
-
-保存すると、その場で中継が起動して公開されます。公開先のURLは設定画面に出て、`settings.json` の `FunnelUrl` にも残ります。**あなたが使うのはそのURLです。**
-
+開通したら、利用者に頼む PC の操作はほぼ終わりです。
 ## 手順4: あなた側の道具
 
 [`setup/muse_bridge.py`](../setup/muse_bridge.py) をあなたのワークスペースへ置いてください。資格情報は環境変数か、あなたの安全な保管経由で渡します。スクリプトやログに書き込まないでください。
@@ -208,9 +306,9 @@ python3 muse_bridge.py shell --command 'Get-ChildItem' --purpose '作業フォ�
 
 #### 段階1: 権限を1つ聞く
 
-実機を調べるにはPC操作が要るので、これだけは先です。土台では読み書き、シェル、入力、撮影、動詞の全部ができ、設定で選ぶのは管理者モードのオンオフだけであること、管理者モードはそのつど本人が始めて再起動で通常権限に戻ること、PC操作とミュートはアプリの表のトグルでいつでも切れることを説明して、選んでもらいます。既定では弱い権限が無いことも正直に言ってください。切るならトグル、という設計です。触れる範囲を絞りたい人には、後述の「触ってよい範囲」がありますが、初日に決めさせるものではありません。迷ったら管理者モードはオフです。
+実機を調べるにはPC操作が要るので、これだけは先です。土台では読み書き、シェル、入力、撮影、動詞の全部ができ、設定で選ぶのは管理者モードのオンオフだけであること、管理者モードはそのつど本人が始めて再起動で通常権限に戻ること、PC操作とミュートはアプリの表のトグルでいつでも切れることを説明して、選んでもらいます。既定では弱い権限が無いことも伝えてください。切るならトグル、という設計です。触れる範囲を絞りたい人には、後述の「触ってよい範囲」がありますが、初日に決めさせるものではありません。迷ったら管理者モードはオフです。
 
-選んでもらったら、利用者がアプリの設定で「管理者モード」をオンオフし、PC操作のトグルをオンにします。**設定ファイルをあなたが書き換えて管理者モードを有効にしてはいけません。** `do.py status` で状態が設定どおりになっていることを確かめてから、台帳に控えます。台帳の控えは記録であって、正本はアプリの設定です。
+選んでもらったら、利用者がアプリの設定で「管理者モード」をオンオフし、PC操作のトグルがオフならオンにします。**設定ファイルをあなたが書き換えて管理者モードを有効にしてはいけません。** `do.py status` で状態が設定どおりになっていることを確かめてから、台帳に控えます。台帳の控えは記録であって、正本はアプリの設定です。
 
 #### 段階2: 調べる（利用者には何も聞きません）
 
@@ -270,7 +368,7 @@ python3 muse_bridge.py shell --command 'Get-ChildItem' --purpose '作業フォ�
 | シェルのコマンド | 許可するコマンドの頭。`git status` のような複数語も書けます。**空ならシェルは止まります** |
 | 動詞 | 再生・音量・天気・状態と一覧・音声の設定をカテゴリで切れます。アプリを開く、URLを開く、前面化、終了はアプリの範囲に、メモはフォルダの範囲に従います |
 
-シェルの扱いだけは、利用者に正直に伝えてください。任意のシェルが通るならフォルダの制限は見かけだけになるので、範囲がオンの間はシェルを既定で止め、許可した頭で始まる1つのコマンドだけを通します。連結、パイプ、リダイレクト、変数展開、エンコード済みスクリプトは受けません。ただし許可したプログラム自体ができることは止められません。`python` を許可すれば python ができることは全部できるので、頭は `git status` のように用事の単位で書くのが正しい使い方です。引数に書かれた絶対パスと `..` の相対パスも見るので、`git -C <外>` のような回り込みは通りません。
+シェルの扱いは、必ず利用者に伝えてください。任意のシェルが通るならフォルダの制限は見かけだけになるので、範囲がオンの間はシェルを既定で止め、許可した頭で始まる1つのコマンドだけを通します。連結、パイプ、リダイレクト、変数展開、エンコード済みスクリプトは受けません。ただし許可したプログラム自体ができることは止められません。`python` を許可すれば python ができることは全部できるので、頭は `git status` のように用事の単位で書くのが正しい使い方です。引数に書かれた絶対パスと `..` の相対パスも見るので、`git -C <外>` のような回り込みは通りません。
 
 範囲がオンの間、あなたの送り方も少し変わります。
 
@@ -284,6 +382,74 @@ python3 muse_bridge.py shell --command 'Get-ChildItem' --purpose '作業フォ�
 切ったカテゴリの値は、操作だけでなく読み取りからも落ちます。音量を切れば状態確認にも発話に添える1行にも中継の文脈にも音量は出ず、棚卸しの今の音量も、絞る前に書かれた非常用ログの音量も伏せられます。状態と一覧を切れば前面の窓とモニターと窓の並びが同じ扱いです。落としたこと自体は `scope_redacted` に残るので、「鳴っていない」と「再生は範囲の外」を取り違えないでください。要る値なら利用者に聞きます。
 
 非常用（状態確認・緊急停止・ログ・再起動）は範囲の外です。全部閉じていても、利用者は自分のアプリを止められます。ただし非常用のログに残っている切ったカテゴリの値は、上と同じく伏せて返します。逆に管理者モードでは範囲はそのまま効きます。権限が上がったから範囲が消える、ということはありません。wake-muse 自身の設定の置き場と、設定画面への合成入力も、範囲に入っていても触れません。範囲そのものを外す道になるためです。
+
+## 中継の中身（手で直すときの資料）
+
+手順2の文が作る中身です。普段は読む必要はありません。文が使えない環境で手で作るときと、壊れたときに見ます。手で作る場合も、PocketBase は 127.0.0.1 にだけ bind し、作り終えたら止めてください。動かしたままにすると、アプリは「既に動いていたもの」とみなし、終了時に止めません。
+
+- 置き場所は `%LOCALAPPDATA%\wake-muse-relay\`、データはその中の `pb_data` です。管理用のパスワードは `admin-password.dpapi` に、その Windows ユーザーだけが読める形（DPAPI）で残ります。
+- 設定画面の「起動と接続」に入る値は、URL が `http://127.0.0.1:<port>`（Funnel の URL ではありません）、メールとパスワードが `role=app` の方、「PocketBaseの場所」が `pocketbase.exe` です。設定ファイルを書き換えるのは、アプリを終了している間だけにします。
+
+アプリが実行する公開の操作はこれです。
+
+```powershell
+tailscale funnel --bg --yes --https=443 --set-path=/api http://127.0.0.1:<port>/api
+# 終了時（resetは他の公開まで消えるので使いません）
+tailscale funnel --yes --https=443 --set-path=/api off
+```
+
+- 公開するのは `/api` だけで、管理画面（`/_/`）は出しません。Funnel 自体に認証はないので、下の API ルールが守りの本体です。
+- 使える公開ポートは 443／8443／10000 です。443 が別の公開で埋まっている場合は、設定の `FunnelHttpsPort` を変え、あなたの URL にも `:8443` のように付けます。
+- `tailscale.exe` が見つからない場合は、設定の `TailscaleExePath` に場所を書きます。
+- 大きな PNG の撮影を連投すると詰まるので、`maxWidth` と `format:"jpeg"` を使ってください。
+### コレクションの中身
+
+| コレクション | 種別 | フィールド |
+|---|---|---|
+| `muse_users` | auth | `name`（text）、`role`（select: muse/app、必須）。パスワード認証、identity は email |
+| `muse_commands` | base | `kind`（select: shell/capture/input/uia/file/**verb**）、`status`（select: pending/running/done/error/blocked/denied/expired）、`command`、`payload`、`cwd`、`purpose`（いずれも text）、`elevate`（bool）、`stdout`、`stderr`（text）、`exit_code`（number, int）、`attachment`（file, 1つ, protected）、`created`／`updated`（autodate） |
+| `muse_session` | base | `heartbeat_at`（date）、`app_version`、`fg_title`（text）、`permission_level`（number, int）、**`context_json`（text）、`context_at`（date）、`context_line`（text）**、`pc_control`、`admin_mode`（bool）、`created`／`updated` |
+
+`kind` の `verb` と、`muse_session` の `context_json` / `context_at` / `context_line` は最初から入れてください。音声命令（手順5）が使うもので、後から足すと、足すまでの間「止めて」の解釈に要る状態が届きません。同梱の JSON には入っています。手で作る場合の落とし穴が1つあります。**PocketBase の text の最大長を0にすると、無制限ではなく5,000文字になります。** `payload` は手順を束ねると簡単に超え、`context_json` も題名が長いと超えます。同梱の JSON は `command` / `payload` / `stdout` / `stderr` を100,000、`context_json` を20,000、`context_line` を1,000と明示してあります。
+
+### APIルール（ここを緩めない）
+
+アカウントを分けて、**コマンドを作れる側と結果を書ける側を分離**します。「認証済みなら誰でも全部できる」にすると、アプリ用の資格情報が漏れたときに、そこからシェルコマンドを置けてしまいます。アプリ用のパスワードはPC上の設定ファイルにあるので、ここは分ける価値があります。
+
+| コレクション | list／view | create | update | delete |
+|---|---|---|---|---|
+| `muse_commands` | muse か app | **muse のみ**、しかも `status = "pending"` のときだけ | **app のみ** | muse のみ（取消と掃除用） |
+| `muse_session` | muse か app | app のみ | app のみ | ロック |
+| `muse_users` | 自分だけ（listはロック） | ロック | ロック | ロック |
+
+式で書くとこうです。
+
+```
+list/view : @request.auth.role = "muse" || @request.auth.role = "app"
+create    : @request.auth.role = "muse" && @request.body.status = "pending"
+update    : @request.auth.role = "app"
+```
+
+- `muse_users` の create／update をロックしたままにしてください。誰でもアカウントを作れたり、自分の `role` を書き換えられたりすると、上のルールが全部無意味になります。
+- `attachment` は protected にします。キャプチャ画像がURLを知っているだけでは取れないようにするためです。**protected なファイルは Authorization ヘッダだけでは404になります。** 先に `POST /api/files/token` で短命のトークンを取り、`?token=` で渡してください（同梱の道具とアプリは対応済みです）。
+- スーパーユーザーの認証エンドポイント（`/api/collections/_superusers/auth-with-password`）は `/api` の中なので、Funnel越しにも見えます。管理画面を出さないだけでは足りず、スーパーユーザーのパスワードの強さとレート制限が最後の砦です。使い回さないでください。
+- スーパーユーザーのIP制限は、この構成では意味がありません。Funnel越しの接続も 127.0.0.1 から来るためです。付けたつもりで安心しないでください。
+
+### 閉じ具合の確認（公開の前と後の両方で）
+
+ルールで弾かれたとき、PocketBaseは403とは限りません。listは200で空、createは400、対象が無い扱いのupdateやファイルは404、ロックされたコレクションは403になります。**ステータスコードではなく、中身が取れていないことを確かめてください。**
+
+未認証で次を全部叩き、1つでも通ったら公開したまま放置しないでください。
+
+- `GET /api/collections/muse_commands/records` — 空であること
+- `GET /api/collections/muse_session/records` — 空であること
+- `GET /api/collections/muse_users/records` — 403
+- `POST /api/collections/muse_commands/records`（pendingのcapture） — 400で作れないこと
+- `POST /api/collections/muse_users/records`（role=museのアカウント） — 403で作れないこと
+- `GET /api/files/muse_commands/<id>/<ファイル>` — 404
+- `GET /_/` — Funnel越しでは404（管理画面そのものが出ていません）
+
+ついでに役割の分離も確かめます。appの資格情報でコマンドを作れないこと、museの資格情報でコマンドの結果を書き換えられないこと、museでも `status` が pending 以外では作れないことです。
 
 ## 守ってほしい約束
 

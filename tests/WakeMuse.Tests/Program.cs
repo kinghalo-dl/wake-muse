@@ -42,6 +42,22 @@ Check("chat id other host", ChatUrl.ExtractChatId($"https://example.com/thread/{
 Check("chat id http", ChatUrl.ExtractChatId($"http://muse.ai/thread/{id}") is null);
 Check("chat id none", ChatUrl.ExtractChatId("https://muse.ai/") is null);
 
+// 外部リンクは既定のブラウザへ。ログインの途中は中に残す
+bool Out(string url, string from = "https://muse.ai/thread/x", bool win = false, bool redirected = false) =>
+    ChatUrl.OpensInBrowser(url, from, win, redirected);
+Check("link external new window", Out("https://github.com/a/b", win: true));
+Check("link external same window", Out("https://github.com/a/b") && Out("http://example.com/"));
+Check("link shim", Out("https://l.meta.ai/?u=https%3A%2F%2Fgithub.com%2F", win: true));
+Check("link lookalike host", Out("https://muse.ai.example.com/") && Out("https://notmuse.ai/"));
+Check("link muse stays", !Out("https://muse.ai/thread/y", win: true) && !Out("https://auth.muse.ai/login"));
+Check("link login stays", !Out("https://auth.meta.com/oidc/?x=1") && !Out("https://www.facebook.com/aymh/")
+    && !Out("https://www.instagram.com/aymh/", win: true) && !Out("https://accounts.google.com/o/oauth2/v2/auth", win: true));
+Check("link social post goes out", Out("https://www.instagram.com/p/abc/") && Out("https://www.facebook.com/loginhelp-page"));
+Check("link redirect stays", !Out("https://example.com/", redirected: true));
+Check("link from login page stays", !Out("https://example.com/", from: "https://auth.meta.com/oidc/")
+    && !Out("https://example.com/", from: "https://auth.muse.ai/"));
+Check("link other schemes", !Out("about:blank", win: true) && !Out("blob:https://muse.ai/1", win: true)
+    && !Out("file:///C:/Windows/System32/calc.exe", win: true) && !Out("ms-settings:", win: true));
 // 通話用チャットの名前。候補は画面側が確からしい順に渡し、ここで採否を決める。
 Check("名前は確からしい候補が先",
     CallChatText.PickTitle(new[] { "wake-muse 通話・操作テスト", "別の題名 | Muse" }) == "wake-muse 通話・操作テスト");

@@ -41,7 +41,7 @@ internal sealed class ChatPage(FeatureContext f)
     // 自分で見切った遷移の「中止」を読み込みの失敗と数えないために持つ
     readonly SlowResponsePolicy _slow = new();
     IUiTimer? _slowTimer;
-    ulong _pendingNav, _abandonedNav;
+    ulong _pendingNav, _abandonedNav, _browserNav;
     long _navStartedAt;
 
     /// <summary>窓が枠を作り終えたところで渡す。ここから先の中身の面倒はこちらが見る。</summary>
@@ -51,6 +51,7 @@ internal sealed class ChatPage(FeatureContext f)
         PageSetup.Apply(core);
         core.NavigationCompleted += (_, e) =>
         {
+            if (e.NavigationId == _browserNav) return;   // ブラウザへ渡して止めた分
             if (e.NavigationId == _pendingNav) _slowTimer?.Stop();
             if (e.NavigationId == _abandonedNav && !e.IsSuccess) return;   // 自分で見切った分
             OnNavigationCompleted(e.IsSuccess, e.WebErrorStatus.ToString(),
@@ -58,6 +59,7 @@ internal sealed class ChatPage(FeatureContext f)
         };
         core.NavigationStarting += (_, e) =>
         {
+            if (e.Cancel) { _browserNav = e.NavigationId; return; }
             OnNavigationStarting(e.NavigationKind);
             WatchResponse(e.NavigationId, e.Uri, e.IsRedirected);
         };
@@ -377,6 +379,18 @@ internal static class PageSetup
                     or CoreWebView2PermissionKind.Camera
                 ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Default;
         };
-        core.NewWindowRequested += (_, e) => { e.Handled = true; core.Navigate(e.Uri); };
+        // 外のサイトは既定のブラウザへ渡す。渡せなかった回だけ中で開く
+        core.NewWindowRequested += (_, e) =>
+        {
+            e.Handled = true;
+            if (!ChatUrl.OpensInBrowser(e.Uri, core.Source, newWindow: true, redirected: false)
+                || !BrowserLauncher.TryOpen(e.Uri)) core.Navigate(e.Uri);
+        };
+        core.NavigationStarting += (_, e) =>
+        {
+            if (e.IsUserInitiated
+                && ChatUrl.OpensInBrowser(e.Uri, core.Source, newWindow: false, e.IsRedirected)
+                && BrowserLauncher.TryOpen(e.Uri)) e.Cancel = true;
+        };
     }
 }

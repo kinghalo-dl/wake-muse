@@ -10,7 +10,7 @@ namespace WakeMuse.Native;
 /// 昇格したままになる（「通常権限で再起動」したつもりでも後継が管理者権限のままに
 /// なる）。そこで、常駐しているシェル（explorer.exe）のトークンを複製し、
 /// CreateProcessWithTokenW でそのトークンのプロセスとして起動する。
-/// 管理者モード終了時の「通常権限で再起動」専用。
+/// 使うのは「通常権限で再起動」と、外部リンクを既定のブラウザで開くとき。
 /// </summary>
 internal static class UnelevatedLauncher
 {

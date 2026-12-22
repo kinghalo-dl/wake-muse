@@ -41,12 +41,15 @@ internal sealed class CallPage(FeatureContext f)
         {
             if (await f.Window.CreateCallPageAsync() is not { } core) return false;
             PageSetup.Apply(core);
+            ulong browserNav = 0;
+            core.NavigationStarting += (_, e) => { if (e.Cancel) browserNav = e.NavigationId; };
             core.DOMContentLoaded += (_, _) =>
             {
                 if (_cover) _ = core.ExecuteScriptAsync(PageCover.Js(f.S));
             };
             core.NavigationCompleted += (_, e) =>
             {
+                if (e.NavigationId == browserNav) return;   // ブラウザへ渡して止めた分
                 if (!e.IsSuccess && _navUrl.Length > 0) NavFailed = true;
                 f.Standby.OnCallNavigationCompleted(e.IsSuccess, e.WebErrorStatus.ToString(),
                     e.HttpStatusCode);
