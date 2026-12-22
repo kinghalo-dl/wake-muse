@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- SMTC (GlobalSystemMediaTransportControls) は WinRT なので、
+         net8.0-windows では触れずプラットフォーム版が要る。19041 は
+         SMTC のセッション管理が揃う下限で、これ以上上げる理由は今のところ無い。
+         参照する側も同じ以上へ上げること。 -->
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../VoiceVerbs/VoiceVerbs.csproj" />
+    <PackageReference Include="NAudio" Version="2.2.1" />
+  </ItemGroup>
+</Project>

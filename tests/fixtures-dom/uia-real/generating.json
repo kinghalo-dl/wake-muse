@@ -1,0 +1,756 @@
+{
+ "state": "generating",
+ "note": "task stop button present (verified before dump)",
+ "captured": "2026-12-22T04:37:30+09:00",
+ "source": "UIAutomation ControlView via FromHandle (app has no JS test mouth and no CDP port)",
+ "window": [
+  940,
+  813
+ ],
+ "rectOrigin": "window top-left",
+ "dumpMs": 428,
+ "tree": {
+  "type": "Window",
+  "class": "Window",
+  "nameLen": 9,
+  "rect": [
+   0,
+   0,
+   940,
+   813
+  ],
+  "patterns": [
+   "Window",
+   "Transform",
+   "SynchronizedInput"
+  ],
+  "children": [
+   {
+    "type": "Pane",
+    "class": "HwndHost",
+    "rect": [
+     17,
+     61,
+     907,
+     644
+    ],
+    "patterns": [
+     "SynchronizedInput"
+    ],
+    "children": [
+     {
+      "type": "Pane",
+      "class": "Static",
+      "rect": [
+       17,
+       61,
+       907,
+       644
+      ],
+      "focus": true,
+      "children": [
+       {
+        "type": "Pane",
+        "class": "Chrome_WidgetWin_1",
+        "nameLen": 11,
+        "rect": [
+         17,
+         61,
+         907,
+         644
+        ],
+        "focus": true,
+        "patterns": [
+         "ScrollItem",
+         "ItemContainer"
+        ],
+        "children": [
+         {
+          "type": "Pane",
+          "class": "RootView",
+          "nameLen": 23,
+          "rect": [
+           17,
+           61,
+           907,
+           644
+          ],
+          "patterns": [
+           "ScrollItem"
+          ],
+          "children": [
+           {
+            "type": "Pane",
+            "class": "NonClientView",
+            "rect": [
+             17,
+             61,
+             907,
+             644
+            ],
+            "patterns": [
+             "ScrollItem"
+            ],
+            "children": [
+             {
+              "type": "Pane",
+              "class": "NativeFrameView",
+              "rect": [
+               17,
+               61,
+               907,
+               644
+              ],
+              "patterns": [
+               "ScrollItem"
+              ],
+              "children": [
+               {
+                "type": "Pane",
+                "class": "ClientView",
+                "rect": [
+                 17,
+                 61,
+                 907,
+                 644
+                ],
+                "patterns": [
+                 "ScrollItem"
+                ],
+                "children": [
+                 {
+                  "type": "Document",
+                  "id": "RootWebArea",
+                  "nameLen": 11,
+                  "rect": [
+                   17,
+                   61,
+                   907,
+                   644
+                  ],
+                  "patterns": [
+                   "Value",
+                   "Scroll",
+                   "Text",
+                   "ScrollItem"
+                  ],
+                  "valueLen": 59,
+                  "valueReadOnly": true,
+                  "children": [
+                   {
+                    "type": "StatusBar",
+                    "class": "sr-only",
+                    "rect": [
+                     16,
+                     60,
+                     1,
+                     1
+                    ],
+                    "offscreen": true,
+                    "patterns": [
+                     "ScrollItem"
+                    ]
+                   },
+                   {
+                    "type": "StatusBar",
+                    "class": "sr-only",
+                    "rect": [
+                     16,
+                     60,
+                     1,
+                     1
+                    ],
+                    "offscreen": true,
+                    "patterns": [
+                     "ScrollItem"
+                    ]
+                   },
+                   {
+                    "type": "StatusBar",
+                    "class": "sr-only",
+                    "rect": [
+                     16,
+                     60,
+                     1,
+                     1
+                    ],
+                    "offscreen": true,
+                    "patterns": [
+                     "ScrollItem"
+                    ]
+                   },
+                   {
+                    "type": "Group",
+                    "class": "hatch-dock-reveal-item",
+                    "rect": [
+                     17,
+                     201,
+                     72,
+                     45
+                    ],
+                    "patterns": [
+                     "Invoke",
+                     "ScrollItem"
+                    ],
+                    "children": [
+                     {
+                      "type": "Button",
+                      "class": "group relative flex w-full shrink-0 cursor-pointer items-center justify-center",
+                      "name": "検索",
+                      "rect": [
+                       17,
+                       201,
+                       72,
+                       45
+                      ],
+                      "patterns": [
+                       "Invoke",
+                       "ScrollItem"
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": "Button",
+                    "class": "group text-text-primary relative flex items-center text-start whitespace-nowrap transition-[colors,opacity] cursor-pointer w-full justify-center p-0",
+                    "name": "フィード",
+                    "rect": [
+                     17,
+                     245,
+                     72,
+                     43
+                    ],
+                    "patterns": [
+                     "Invoke",
+                     "ScrollItem"
+                    ]
+                   },
+                   {
+                    "type": "Button",
+                    "class": "group text-text-primary relative flex items-center text-start whitespace-nowrap transition-[colors,opacity] cursor-pointer w-full justify-center p-0",
+                    "name": "アイデア",
+                    "rect": [
+                     17,
+                     287,
+                     72,
+                     43
+                    ],
+                    "patterns": [
+                     "Invoke",
+                     "ScrollItem"
+                    ]
+                   },
+                   {
+                    "type": "Button",
+                    "class": "group text-text-primary relative flex items-center text-start whitespace-nowrap transition-[colors,opacity] cursor-pointer w-full justify-center p-0",
+                    "name": "目標",
+                    "rect": [
+                     17,
+                     329,
+                     72,
+                     43
+                    ],
+                    "patterns": [
+                     "Invoke",
+                     "ScrollItem"
+                    ]
+                   },
+                   {
+                    "type": "Button",
+                    "class": "group text-text-primary relative flex items-center text-start whitespace-nowrap transition-[colors,opacity] cursor-pointer w-full justify-center p-0",
+                    "name": "Muse ネットワーク",
+                    "rect": [
+                     17,
+                     371,
+                     72,
+                     43
+                    ],
+                    "patterns": [
+                     "Invoke",
+                     "ScrollItem"
+                    ]
+                   },
+                   {
+                    "type": "Button",
+                    "class": "group text-text-primary relative flex items-center text-start whitespace-nowrap transition-[colors,opacity] cursor-pointer w-full justify-center p-0",
+                    "name": "ライブラリ",
+                    "rect": [
+                     17,
+                     429,
+                     72,
+                     43
+                    ],
+                    "patterns": [
+                     "Invoke",
+                     "ScrollItem"
+                    ]
+                   },
+                   {
+                    "type": "Button",
+                    "class": "group relative flex w-full shrink-0 cursor-pointer items-center justify-center",
+                    "name": "スペースを作成",
+                    "rect": [
+                     17,
+                     471,
+                     72,
+                     43
+                    ],
+                    "patterns": [
+                     "Invoke",
+                     "ScrollItem"
+                    ]
+                   },
+                   {
+                    "type": "Button",
+                    "class": "group flex cursor-pointer items-center text-start whitespace-nowrap transition-colors text-text-primary w-full justify-center rounded-full p-0",
+                    "name": "もっと見る",
+                    "rect": [
+                     17,
+                     513,
+                     72,
+                     43
+                    ],
+                    "patterns": [
+                     "ExpandCollapse",
+                     "ScrollItem"
+                    ]
+                   },
+                   {
+                    "type": "Button",
+                    "class": "group relative flex w-full shrink-0 cursor-pointer items-center justify-center",
+                    "name": "Museアプリをダウンロード",
+                    "rect": [
+                     17,
+                     617,
+                     72,
+                     42
+                    ],
+                    "patterns": [
+                     "Invoke",
+                     "ScrollItem"
+                    ]
+                   },
+                   {
+                    "type": "Button",
+                    "class": "hatch-dock-reveal-item group relative flex w-full shrink-0 cursor-pointer items-center justify-center",
+                    "id": "radix-_R_l2i5lkmalilvabrp6bpbunpfmjtdb_",
+                    "name": "設定",
+                    "rect": [
+                     17,
+                     659,
+                     72,
+                     42
+                    ],
+                    "patterns": [
+                     "ExpandCollapse",
+                     "ScrollItem"
+                    ]
+                   },
+                   {
+                    "type": "Button",
+                    "class": "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full focus:not-focus-visible:outline-none transition-transform duration-150 ease-in-out disabled:cursor-not-allowed disabled:opacity-50 select-none size-8 shadow-blur-elevation-01 backdrop-blur-elevation-01 enabled:hover:filter-[brightness(0.99)] enabled:active:filter-[brightness(0.975)] dark:enabled:active:filter-[brightness(0.9)] text-text-primary relative enabled:hover:after:absolute enabled:hover:after:inset-0 enabled:hover:after:rounded-full enabled:hover:after:bg-[rgba(255,255,255,0.025)] enabled:hover:after:content-[''] dark:enabled:hover:filter-none bg-fill-blur-thick",
+                    "name": "メインチャットに戻る",
+                    "rect": [
+                     101,
+                     75,
+                     32,
+                     32
+                    ],
+                    "patterns": [
+                     "Invoke",
+                     "ScrollItem"
+                    ]
+                   },
+                   {
+                    "type": "Button",
+                    "class": "bg-fill-blur-thick shadow-blur-elevation-01 text-body-medium text-text-primary flex h-9 max-w-[320px] min-w-0 cursor-pointer items-center gap-2 rounded-full py-0 ps-3 pe-3.5",
+                    "name": "<test-chat> 未読のチャット チャットとサイドチャットを開く",
+                    "rect": [
+                     141,
+                     73,
+                     250,
+                     36
+                    ],
+                    "patterns": [
+                     "Invoke",
+                     "ScrollItem"
+                    ]
+                   },
+                   {
+                    "type": "Button",
+                    "class": "inline-flex shrink-0 cursor-pointer select-none items-center justify-center gap-0.5 focus:not-focus-visible:outline-none disabled:cursor-not-allowed rounded-full text-subheadline-medium h-9 px-3.5 backdrop-blur-elevation-01 enabled:hover:filter-[brightness(0.99)] enabled:active:filter-[brightness(0.975)] dark:enabled:active:filter-[brightness(0.9)] text-text-primary relative enabled:hover:after:absolute enabled:hover:after:inset-0 enabled:hover:after:rounded-full enabled:hover:after:bg-[rgba(255,255,255,0.025)] enabled:hover:after:content-[''] dark:enabled:hover:filter-none bg-fill-blur-thick ps-2.5 shadow-blur-elevation-01 md:shadow-hatch-invite-trigger disabled:opacity-100 disabled:*:opacity-50 motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out motion-reduce:transition-none max-w-64 max-md:px-2",
+                    "name": "通話",
+                    "rect": [
+                     834,
+                     73,
+                     78,
+                     36
+                    ],
+                    "patterns": [
+                     "Invoke",
+                     "ScrollItem"
+                    ]
+                   },
+                   {
+                    "type": "Group",
+                    "class": "flex min-h-0 flex-1 flex-col",
+                    "rect": [
+                     89,
+                     61,
+                     835,
+                     644
+                    ],
+                    "patterns": [
+                     "Invoke",
+                     "ScrollItem"
+                    ],
+                    "children": [
+                     {
+                      "type": "Group",
+                      "class": "flex flex-col overflow-hidden relative z-0 grow-1 shrink-1 min-h-0 basis-full overflow-y-auto overscroll-y-contain hatch-chat-scrollbar",
+                      "id": "hatch-chat-scroll",
+                      "nameLen": 8,
+                      "rect": [
+                       89,
+                       61,
+                       835,
+                       602
+                      ],
+                      "patterns": [
+                       "Scroll",
+                       "ScrollItem"
+                      ],
+                      "children": [
+                       {
+                        "type": "Group",
+                        "class": "mx-auto w-full max-w-3xl min-w-0 @container flex flex-col px-[var(--hatch-chat-thread-inline-padding,1.5rem)]",
+                        "nameLen": 9,
+                        "rect": [
+                         116,
+                         -4983,
+                         769,
+                         5582
+                        ],
+                        "patterns": [
+                         "ScrollItem"
+                        ],
+                        "children": [
+                         {
+                          "type": "Group",
+                          "class": "hatch-chat-groupable-bubble min-h-[44px] px-[15px] py-[11px] rounded-22 relative z-[1] max-w-[520px] break-words bg-chat-user-bubble text-chat-user-text",
+                          "rect": [
+                           340,
+                           473,
+                           521,
+                           66
+                          ],
+                          "patterns": [
+                           "ScrollItem"
+                          ],
+                          "children": [
+                           {
+                            "type": "Text",
+                            "nameLen": 3,
+                            "rect": [
+                             354,
+                             485,
+                             37,
+                             20
+                            ],
+                            "patterns": [
+                             "Text",
+                             "ScrollItem"
+                            ]
+                           },
+                           {
+                            "type": "Text",
+                            "nameLen": 50,
+                            "rect": [
+                             355,
+                             485,
+                             486,
+                             42
+                            ],
+                            "patterns": [
+                             "Text",
+                             "ScrollItem"
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "type": "Button",
+                          "class": "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full focus:not-focus-visible:outline-none transition-transform duration-150 ease-in-out disabled:cursor-not-allowed disabled:opacity-50 select-none size-7 hover:enabled:bg-fill-secondary-elevated enabled:active:filter-[brightness(0.965)] dark:enabled:active:filter-[brightness(0.9)] text-text-secondary",
+                          "id": "radix-_r_b7_",
+                          "name": "その他のオプション",
+                          "rect": [
+                           250,
+                           492,
+                           28,
+                           28
+                          ],
+                          "patterns": [
+                           "ExpandCollapse",
+                           "ScrollItem"
+                          ]
+                         },
+                         {
+                          "type": "Button",
+                          "class": "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full focus:not-focus-visible:outline-none transition-transform duration-150 ease-in-out disabled:cursor-not-allowed disabled:opacity-50 select-none size-7 hover:enabled:bg-fill-secondary-elevated enabled:active:filter-[brightness(0.965)] dark:enabled:active:filter-[brightness(0.9)] text-text-secondary aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
+                          "name": "回答をコピー",
+                          "rect": [
+                           277,
+                           492,
+                           27,
+                           28
+                          ],
+                          "patterns": [
+                           "Invoke",
+                           "ScrollItem"
+                          ]
+                         },
+                         {
+                          "type": "Button",
+                          "class": "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full focus:not-focus-visible:outline-none transition-transform duration-150 ease-in-out disabled:cursor-not-allowed disabled:opacity-50 select-none size-7 hover:enabled:bg-fill-secondary-elevated enabled:active:filter-[brightness(0.965)] dark:enabled:active:filter-[brightness(0.9)] text-text-secondary",
+                          "name": "返信",
+                          "rect": [
+                           303,
+                           492,
+                           28,
+                           28
+                          ],
+                          "patterns": [
+                           "Invoke",
+                           "ScrollItem"
+                          ]
+                         },
+                         {
+                          "type": "StatusBar",
+                          "class": "mt-4",
+                          "nameLen": 11,
+                          "rect": [
+                           140,
+                           555,
+                           721,
+                           44
+                          ],
+                          "patterns": [
+                           "ScrollItem"
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": "StatusBar",
+                    "class": "sr-only",
+                    "rect": [
+                     121,
+                     630,
+                     2,
+                     1
+                    ],
+                    "patterns": [
+                     "ScrollItem"
+                    ]
+                   },
+                   {
+                    "type": "StatusBar",
+                    "class": "sr-only",
+                    "rect": [
+                     121,
+                     630,
+                     2,
+                     1
+                    ],
+                    "patterns": [
+                     "ScrollItem"
+                    ]
+                   },
+                   {
+                    "type": "StatusBar",
+                    "class": "sr-only",
+                    "rect": [
+                     121,
+                     630,
+                     2,
+                     1
+                    ],
+                    "patterns": [
+                     "ScrollItem"
+                    ]
+                   },
+                   {
+                    "type": "Button",
+                    "class": "backdrop-blur-elevation-01 bg-fill-blur-thick shadow-blur-elevation-01 rounded-32 relative flex w-full flex-col border border-transparent cursor-text",
+                    "name": "メッセージ ファイルを添付 メッセージを音声入力 停止",
+                    "rect": [
+                     122,
+                     631,
+                     769,
+                     58
+                    ],
+                    "patterns": [
+                     "Invoke",
+                     "ScrollItem"
+                    ],
+                    "children": [
+                     {
+                      "type": "Edit",
+                      "class": "text-text-primary block max-h-48 w-full resize-none bg-transparent p-0 text-[15px] leading-[24px] outline-none placeholder:text-transparent field-sizing-fixed h-6 min-h-6 overflow-hidden",
+                      "name": "メッセージ",
+                      "rect": [
+                       175,
+                       648,
+                       623,
+                       24
+                      ],
+                      "focus": true,
+                      "patterns": [
+                       "Value",
+                       "Text",
+                       "ScrollItem"
+                      ],
+                      "valueLen": 0,
+                      "valueReadOnly": false
+                     },
+                     {
+                      "type": "Button",
+                      "class": "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full focus:not-focus-visible:outline-none duration-150 ease-in-out disabled:cursor-not-allowed disabled:opacity-50 select-none size-8 hover:enabled:bg-fill-secondary-elevated transition-colors enabled:active:filter-none dark:enabled:active:filter-none",
+                      "name": "ファイルを添付",
+                      "rect": [
+                       135,
+                       644,
+                       33,
+                       32
+                      ],
+                      "patterns": [
+                       "Invoke",
+                       "ScrollItem"
+                      ]
+                     },
+                     {
+                      "type": "Button",
+                      "class": "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full focus:not-focus-visible:outline-none duration-150 ease-in-out disabled:cursor-not-allowed disabled:opacity-50 select-none size-8 hover:enabled:bg-fill-secondary-elevated transition-colors enabled:active:filter-none dark:enabled:active:filter-none",
+                      "name": "メッセージを音声入力",
+                      "rect": [
+                       809,
+                       644,
+                       33,
+                       32
+                      ],
+                      "patterns": [
+                       "Invoke",
+                       "ScrollItem"
+                      ]
+                     },
+                     {
+                      "type": "Button",
+                      "class": "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full focus:not-focus-visible:outline-none transition-transform duration-150 ease-in-out disabled:cursor-not-allowed disabled:opacity-50 select-none size-8 enabled:hover:brightness-95 enabled:active:brightness-90 dark:enabled:hover:brightness-110 dark:enabled:active:brightness-95 outline-offset-2 bg-chat-user-bubble text-chat-user-text !bg-none enabled:hover:filter-[brightness(0.85)] disabled:!opacity-40 dark:enabled:hover:filter-[brightness(1.3)] enabled:hover:scale-110",
+                      "name": "停止",
+                      "rect": [
+                       845,
+                       644,
+                       33,
+                       32
+                      ],
+                      "patterns": [
+                       "Invoke",
+                       "ScrollItem"
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": "Button",
+                    "class": "relative z-10 aspect-square shrink-0 rounded-full transition-opacity duration-300 ease-out pointer-events-auto cursor-pointer bg-transparent p-0 text-start",
+                    "name": "Muse",
+                    "rect": [
+                     478,
+                     73,
+                     57,
+                     56
+                    ],
+                    "patterns": [
+                     "Invoke",
+                     "ScrollItem"
+                    ]
+                   },
+                   {
+                    "type": "StatusBar",
+                    "class": "sr-only",
+                    "rect": [
+                     506,
+                     72,
+                     1,
+                     1
+                    ],
+                    "patterns": [
+                     "ScrollItem"
+                    ]
+                   },
+                   {
+                    "type": "Button",
+                    "class": "shadow-blur-elevation-01 rounded-18 absolute z-0 flex w-fit max-w-80 origin-top flex-col items-center overflow-hidden bg-white px-2.5 pt-1.5 pb-1.5 dark:bg-[var(--ai-gray-900)] pointer-events-auto cursor-pointer",
+                    "name": "Muse",
+                    "rect": [
+                     471,
+                     125,
+                     71,
+                     46
+                    ],
+                    "patterns": [
+                     "Invoke",
+                     "ScrollItem"
+                    ]
+                   },
+                   {
+                    "type": "StatusBar",
+                    "class": "sr-only",
+                    "rect": [
+                     506,
+                     72,
+                     1,
+                     1
+                    ],
+                    "patterns": [
+                     "ScrollItem"
+                    ]
+                   },
+                   {
+                    "type": "Text",
+                    "id": "__next-route-announcer__",
+                    "rect": [
+                     16,
+                     704,
+                     1,
+                     1
+                    ],
+                    "offscreen": true,
+                    "patterns": [
+                     "Invoke",
+                     "ScrollItem"
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

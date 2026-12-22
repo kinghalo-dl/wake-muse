@@ -1,0 +1,5 @@
+# 利用者ごとの台帳とメモ。配布物には空の器だけを置きます
+ledger.json
+memos.jsonl
+.cache/
+__pycache__/

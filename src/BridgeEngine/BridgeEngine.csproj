@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <!-- WPF / PocketBase 固有型への依存は持たない。
+         net8.0-windows のアプリからはそのまま参照できる。 -->
+  </PropertyGroup>
+</Project>

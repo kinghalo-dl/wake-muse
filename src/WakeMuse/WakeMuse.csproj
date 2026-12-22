@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AssemblyName>wake-muse</AssemblyName>
+    <RootNamespace>WakeMuse</RootNamespace>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <Version>1.0.0</Version>
+    <ApplicationIcon>Assets\wake-muse.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../WakeMuse.Core/WakeMuse.Core.csproj" />
+    <ProjectReference Include="../BridgeEngine/BridgeEngine.csproj" />
+    <ProjectReference Include="../VoiceVerbs/VoiceVerbs.csproj" />
+    <ProjectReference Include="../VoiceVerbs.Windows/VoiceVerbs.Windows.csproj" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
+    <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
+    <!-- 合言葉用。C#ラッパーは使わず libvosk.dll を UTF-8 で直接呼ぶため、
+         この参照はネイティブDLLを出力先へコピーするためだけにある。
+         モデルは初回に %LOCALAPPDATA%\wake-muse へ取る。 -->
+    <PackageReference Include="Vosk" Version="0.3.38" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\wake-muse.ico">
+      <LogicalName>WakeMuse.wake-muse.ico</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="../../definitions/ui-definitions.json">
+      <LogicalName>WakeMuse.ui-definitions.json</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+  <!-- Vosk パッケージの targets はビルド機のOSでネイティブDLLを選ぶので、
+       Linux等から win-x64 を作ると libvosk.so が入ってしまう。非Windowsでは明示的に補う。 -->
+  <ItemGroup Condition="'$(OS)' != 'Windows_NT'">
+    <None Include="$(NuGetPackageRoot)vosk/0.3.38/build/lib/win-x64/*.dll"
+          CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+</Project>

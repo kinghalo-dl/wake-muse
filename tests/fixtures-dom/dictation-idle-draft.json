@@ -1,0 +1,115 @@
+{
+ "name": "dictation-idle-draft",
+ "source": "handwritten",
+ "capturedAt": "2026-12-22",
+ "note": "書きかけがある待機中の姿。valueは同じ文字数の伏せ字",
+ "window": {
+  "innerWidth": 940,
+  "innerHeight": 700
+ },
+ "url": "https://muse.ai/thread/masked",
+ "expect": {
+  "pill": false,
+  "hasComposer": true,
+  "start": "mic",
+  "stop": null
+ },
+ "root": {
+  "tag": "div",
+  "rect": {
+   "left": 0,
+   "top": 0,
+   "width": 940,
+   "height": 700
+  },
+  "children": [
+   {
+    "tag": "div",
+    "rect": {
+     "left": 100,
+     "top": 580,
+     "width": 520,
+     "height": 70
+    },
+    "children": [
+     {
+      "tag": "textarea",
+      "rect": {
+       "left": 120,
+       "top": 590,
+       "width": 360,
+       "height": 50
+      },
+      "attrs": {
+       "aria-label": "メッセージ"
+      },
+      "value": "あああああ"
+     },
+     {
+      "tag": "button",
+      "rect": {
+       "left": 500,
+       "top": 600,
+       "width": 36,
+       "height": 36
+      },
+      "attrs": {
+       "aria-label": "音声入力"
+      },
+      "ref": "mic"
+     },
+     {
+      "tag": "button",
+      "rect": {
+       "left": 550,
+       "top": 600,
+       "width": 36,
+       "height": 36
+      },
+      "attrs": {
+       "aria-label": "送信"
+      },
+      "ref": "send",
+      "children": [
+       {
+        "tag": "svg",
+        "rect": {
+         "left": 0,
+         "top": 0,
+         "width": 20,
+         "height": 20
+        },
+        "children": [
+         {
+          "tag": "path",
+          "rect": {
+           "left": 0,
+           "top": 0,
+           "width": 20,
+           "height": 20
+          },
+          "attrs": {
+           "d": "M12 19V5"
+          }
+         },
+         {
+          "tag": "path",
+          "rect": {
+           "left": 0,
+           "top": 0,
+           "width": 20,
+           "height": 20
+          },
+          "attrs": {
+           "d": "m5 12 7-7 7 7"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

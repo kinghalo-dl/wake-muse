@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "updated_at": null,
+  "permission_level": null,
+  "work_scope": {
+    "monitor": null,
+    "folder": null,
+    "allowed_windows": [],
+    "new_window": true,
+    "close_when_done": true,
+    "note": null
+  },
+  "defaults": {
+    "music": {
+      "service": null,
+      "usual": null,
+      "volume": null,
+      "monitor": null,
+      "enabled": true
+    },
+    "video": {
+      "service": null,
+      "usual": null,
+      "monitor": null,
+      "enabled": true
+    },
+    "browser": {
+      "app": null,
+      "monitor": null,
+      "new_window": true
+    },
+    "volume": {
+      "normal": null,
+      "quiet": null,
+      "step": 10
+    },
+    "memo": {
+      "where": "muse",
+      "pc_path": null
+    },
+    "weather": {
+      "place": null,
+      "latitude": null,
+      "longitude": null,
+      "timezone": null
+    },
+    "calendar": {
+      "service": null,
+      "duration_min": null
+    },
+    "voice": {
+      "wait_scale": 1.0
+    }
+  },
+  "services": {},
+  "monitors": {},
+  "apps": {},
+  "links": {},
+  "routines": {},
+  "scenes": {},
+  "shortcuts": [],
+  "candidates": {
+    "apps": {},
+    "services": {},
+    "browsers": [],
+    "audio_devices": [],
+    "microphones": [],
+    "current_volume": null,
+    "ingested_at": null,
+    "source": null
+  },
+  "preference_state": {
+    "history": [],
+    "corrections": [],
+    "trial_failures": [],
+    "meta": {}
+  },
+  "notes": []
+}

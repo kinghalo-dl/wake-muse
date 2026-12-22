@@ -1,0 +1,131 @@
+{
+ "name": "dictation-recording-check-cross",
+ "source": "handwritten",
+ "capturedAt": "2026-12-22",
+ "note": "送信もごみ箱も無いピル。形だけで役どころが決まる",
+ "window": {
+  "innerWidth": 940,
+  "innerHeight": 700
+ },
+ "url": "https://muse.ai/thread/masked",
+ "expect": {
+  "pill": true,
+  "hasComposer": false,
+  "stop": "pill-stop",
+  "cancel": "pill-trash"
+ },
+ "root": {
+  "tag": "div",
+  "rect": {
+   "left": 0,
+   "top": 0,
+   "width": 940,
+   "height": 700
+  },
+  "children": [
+   {
+    "tag": "div",
+    "rect": {
+     "left": 120,
+     "top": 590,
+     "width": 440,
+     "height": 56
+    },
+    "children": [
+     {
+      "tag": "button",
+      "rect": {
+       "left": 150,
+       "top": 600,
+       "width": 36,
+       "height": 36
+      },
+      "ref": "pill-trash",
+      "children": [
+       {
+        "tag": "svg",
+        "rect": {
+         "left": 0,
+         "top": 0,
+         "width": 20,
+         "height": 20
+        },
+        "children": [
+         {
+          "tag": "path",
+          "rect": {
+           "left": 0,
+           "top": 0,
+           "width": 20,
+           "height": 20
+          },
+          "attrs": {
+           "d": "M18 6 6 18"
+          }
+         },
+         {
+          "tag": "path",
+          "rect": {
+           "left": 0,
+           "top": 0,
+           "width": 20,
+           "height": 20
+          },
+          "attrs": {
+           "d": "M6 6l12 12"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "span",
+      "rect": {
+       "left": 210,
+       "top": 608,
+       "width": 40,
+       "height": 20
+      },
+      "text": "0:21"
+     },
+     {
+      "tag": "button",
+      "rect": {
+       "left": 480,
+       "top": 600,
+       "width": 36,
+       "height": 36
+      },
+      "ref": "pill-stop",
+      "children": [
+       {
+        "tag": "svg",
+        "rect": {
+         "left": 0,
+         "top": 0,
+         "width": 20,
+         "height": 20
+        },
+        "children": [
+         {
+          "tag": "path",
+          "rect": {
+           "left": 0,
+           "top": 0,
+           "width": 20,
+           "height": 20
+          },
+          "attrs": {
+           "d": "M20 6 9 17l-5-5"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

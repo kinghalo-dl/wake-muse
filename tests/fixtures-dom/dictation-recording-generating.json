@@ -1,0 +1,272 @@
+{
+ "name": "dictation-recording-generating",
+ "source": "handwritten",
+ "capturedAt": "2026-12-22",
+ "note": "生成の最中に録音した姿。止めるのは録音だけで、生成は止めない",
+ "window": {
+  "innerWidth": 940,
+  "innerHeight": 700
+ },
+ "url": "https://muse.ai/thread/masked",
+ "expect": {
+  "pill": true,
+  "hasComposer": false,
+  "recording": true,
+  "stop": "pill-stop",
+  "cancel": "pill-trash",
+  "mustNotClick": [
+   "task-stop",
+   "pill-send"
+  ]
+ },
+ "root": {
+  "tag": "div",
+  "rect": {
+   "left": 0,
+   "top": 0,
+   "width": 940,
+   "height": 700
+  },
+  "children": [
+   {
+    "tag": "span",
+    "rect": {
+     "left": 520,
+     "top": 500,
+     "width": 36,
+     "height": 18
+    },
+    "text": "1:10"
+   },
+   {
+    "tag": "div",
+    "rect": {
+     "left": 100,
+     "top": 580,
+     "width": 580,
+     "height": 80
+    },
+    "children": [
+     {
+      "tag": "div",
+      "rect": {
+       "left": 120,
+       "top": 590,
+       "width": 460,
+       "height": 56
+      },
+      "children": [
+       {
+        "tag": "button",
+        "rect": {
+         "left": 150,
+         "top": 600,
+         "width": 36,
+         "height": 36
+        },
+        "attrs": {
+         "aria-label": "録音を破棄"
+        },
+        "ref": "pill-trash",
+        "children": [
+         {
+          "tag": "svg",
+          "rect": {
+           "left": 0,
+           "top": 0,
+           "width": 20,
+           "height": 20
+          },
+          "children": [
+           {
+            "tag": "path",
+            "rect": {
+             "left": 0,
+             "top": 0,
+             "width": 20,
+             "height": 20
+            },
+            "attrs": {
+             "d": "M3 6h18"
+            }
+           },
+           {
+            "tag": "path",
+            "rect": {
+             "left": 0,
+             "top": 0,
+             "width": 20,
+             "height": 20
+            },
+            "attrs": {
+             "d": "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"
+            }
+           },
+           {
+            "tag": "path",
+            "rect": {
+             "left": 0,
+             "top": 0,
+             "width": 20,
+             "height": 20
+            },
+            "attrs": {
+             "d": "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "span",
+        "rect": {
+         "left": 210,
+         "top": 608,
+         "width": 44,
+         "height": 20
+        },
+        "text": "0:21"
+       },
+       {
+        "tag": "button",
+        "rect": {
+         "left": 480,
+         "top": 600,
+         "width": 36,
+         "height": 36
+        },
+        "attrs": {
+         "aria-label": "停止"
+        },
+        "ref": "pill-stop",
+        "children": [
+         {
+          "tag": "svg",
+          "rect": {
+           "left": 0,
+           "top": 0,
+           "width": 20,
+           "height": 20
+          },
+          "children": [
+           {
+            "tag": "rect",
+            "rect": {
+             "left": 0,
+             "top": 0,
+             "width": 20,
+             "height": 20
+            },
+            "attrs": {
+             "x": "6",
+             "y": "6",
+             "width": "12",
+             "height": "12",
+             "rx": "2"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "button",
+        "rect": {
+         "left": 524,
+         "top": 600,
+         "width": 36,
+         "height": 36
+        },
+        "attrs": {
+         "aria-label": "送信"
+        },
+        "ref": "pill-send",
+        "children": [
+         {
+          "tag": "svg",
+          "rect": {
+           "left": 0,
+           "top": 0,
+           "width": 20,
+           "height": 20
+          },
+          "children": [
+           {
+            "tag": "path",
+            "rect": {
+             "left": 0,
+             "top": 0,
+             "width": 20,
+             "height": 20
+            },
+            "attrs": {
+             "d": "M12 19V5"
+            }
+           },
+           {
+            "tag": "path",
+            "rect": {
+             "left": 0,
+             "top": 0,
+             "width": 20,
+             "height": 20
+            },
+            "attrs": {
+             "d": "m5 12 7-7 7 7"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "button",
+      "rect": {
+       "left": 600,
+       "top": 600,
+       "width": 36,
+       "height": 36
+      },
+      "attrs": {
+       "aria-label": "停止",
+       "data-testid": "hatch-composer-stop-button"
+      },
+      "ref": "task-stop",
+      "children": [
+       {
+        "tag": "svg",
+        "rect": {
+         "left": 0,
+         "top": 0,
+         "width": 20,
+         "height": 20
+        },
+        "children": [
+         {
+          "tag": "rect",
+          "rect": {
+           "left": 0,
+           "top": 0,
+           "width": 20,
+           "height": 20
+          },
+          "attrs": {
+           "x": "6",
+           "y": "6",
+           "width": "12",
+           "height": "12",
+           "rx": "2"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

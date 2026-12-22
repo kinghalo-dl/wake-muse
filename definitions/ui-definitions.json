@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "version": "2026-12-20.2",
+  "urlTemplates": {
+    "home": "https://muse.ai/",
+    "thread": "https://muse.ai/thread/{chat_id}"
+  },
+  "vocabulary": {
+    "call": "(call|phone|voice chat|talk|通話|電話|話す|音声で)",
+    "end": "(end call|hang ?up|leave call|disconnect|通話を終了|終了|切断|退出)",
+    "mute": "(mute|unmute|microphone|ミュート|マイク|消音)",
+    "unmuteAction": "(unmute|turn on (the )?mic|enable (the )?mic|ミュート.{0,3}解除|消音.{0,3}解除|マイク.{0,4}(オン|有効|入れる|つける))",
+    "muteAction": "(\\bmute\\b|turn off (the )?mic|disable (the )?mic|ミュート|消音|マイク.{0,4}(オフ|無効|切る|消す))",
+    "speaker": "(speaker|audio output|volume|スピーカー|音声出力|音量)",
+    "exclude": "(attach|upload|file|image|plus|add|menu|more|model|setting|back|close|new chat|history|search|send|submit|添付|追加|メニュー|モデル|設定|戻る|閉じる|新規|履歴|検索|送信)",
+    "back": "(戻る|go back|\\bback\\b)",
+    "search": "(search|検索|探す)",
+    "avatar": "(avatar|profile|character|jolly)"
+  },
+  "selectors": {
+    "buttons": "button, [role=\"button\"]",
+    "cardCandidates": "div, section, aside, [role=\"dialog\"], [role=\"complementary\"]",
+    "avatarCandidates": "video, canvas, img",
+    "composer": "textarea, [contenteditable=\"true\"], [contenteditable=\"\"], [role=\"textbox\"]",
+    "callCardClassHint": "[class*=\"voice-video\"]",
+    "chatSwitcher": "[data-testid=\"hatch-chat-switcher-trigger\"]",
+    "currentThreadRow": "[data-testid=\"hatch-thread-row\"][aria-current=\"page\"]"
+  },
+  "svgSignatures": {
+    "phonePaths": [
+      "22[ ,]16\\.92",
+      "M\\s*22\\s*16",
+      "16\\.92",
+      "M6\\.62",
+      "6\\.62 10\\.79"
+    ]
+  },
+  "dimensions": {
+    "cardWidth": 160,
+    "cardHeight": 274,
+    "cardMinWidth": 100,
+    "cardMaxWidth": 300,
+    "cardMinHeight": 150,
+    "cardMaxHeight": 480,
+    "cardMinAspect": 1.15,
+    "cardMinButtons": 2,
+    "cardMaxButtons": 6,
+    "avatarMinDip": 48,
+    "avatarMinAreaRatio": 0.1,
+    "avatarMinHeightRatio": 0.22,
+    "phoneTopLimitDip": 190,
+    "phoneMinDip": 24,
+    "phoneMaxDip": 90,
+    "navTopBandPx": 56,
+    "navBottomBandPx": 70
+  },
+  "weights": {
+    "phoneCallLabel": 1000,
+    "phoneExcludeLabel": -900,
+    "phoneSvgNoText": 80,
+    "phoneArcs": 60,
+    "phoneSvgSignature": 700,
+    "phoneSquare": 40,
+    "phoneRight": 160,
+    "cardVideo": 600,
+    "cardCanvas": 300,
+    "cardLargeImage": 350,
+    "cardThreeButtons": 200,
+    "cardEndLabel": 500,
+    "cardMuteLabel": 250,
+    "cardSpeakerLabel": 250,
+    "cardFloating": 250,
+    "cardLongText": -400,
+    "cardComposer": -2000,
+    "endLabel": 1000,
+    "endMuteOrSpeaker": -900,
+    "endRed": 500,
+    "endSvgSignature": 300,
+    "avatarVideo": 600,
+    "avatarCanvas": 400,
+    "avatarImage": 350,
+    "avatarAreaRatio": 600,
+    "avatarLabel": 350,
+    "avatarReady": 100,
+    "avatarOffCenter": -200,
+    "avatarDimmed": -600,
+    "muteLabel": 1000,
+    "muteEndOrSpeaker": -900,
+    "muteMiddle": 200,
+    "muteRed": -600,
+    "muteOnlyRemaining": 600
+  },
+  "thresholds": {
+    "phoneMinScore": 300,
+    "cardMinScore": 400,
+    "endMinScore": 400,
+    "avatarMinScore": 400,
+    "muteMinScore": 400,
+    "avatarDarkMaxLuminance": 40
+  }
+}

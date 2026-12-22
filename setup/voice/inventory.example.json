@@ -1,0 +1,79 @@
+{
+  "_comment": "inventory.collect が返す棚卸しの書式。欠けた項目は欠けたままで構いません。ここに入るのは候補で、既定値ではありません。資格情報、Cookie、履歴の中身は入れないでください。入っているかどうかと、開くための起動先までです。services の logged_in は分からなければ null で、evidence は根拠を1行。導入の提案はここから決まります。",
+  "apps": [
+    {
+      "aliases": [],
+      "key": "editor",
+      "name": "Editor",
+      "process": "Editor",
+      "target": {
+        "path": "C:\\Program Files\\Editor\\Editor.exe",
+        "type": "exe"
+      }
+    },
+    {
+      "aliases": [],
+      "key": "calculator",
+      "name": "電卓",
+      "process": null,
+      "target": {
+        "app_id": "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App",
+        "type": "aumid"
+      }
+    },
+    {
+      "aliases": [],
+      "key": "browser",
+      "name": "Browser",
+      "process": "browser",
+      "target": {
+        "path": "C:\\Users\\you\\Desktop\\Browser.lnk",
+        "type": "shortcut"
+      }
+    }
+  ],
+  "audio_devices": [
+    "スピーカー (...)"
+  ],
+  "browsers": [
+    "browser"
+  ],
+  "collected_at": "2026-12-19T00:00:00+09:00",
+  "current_volume": 45,
+  "microphones": [
+    "マイク (...)"
+  ],
+  "monitors": [
+    {
+      "device": "\\\\.\\DISPLAY1",
+      "dpi_scale": 1.0,
+      "key": "main",
+      "label": "メイン",
+      "primary": true,
+      "rect": [
+        0,
+        0,
+        1920,
+        1080
+      ],
+      "work_area": [
+        0,
+        0,
+        1920,
+        1040
+      ]
+    }
+  ],
+  "services": [
+    {
+      "evidence": "アプリがインストール済みでログインしている",
+      "key": "spotify",
+      "logged_in": true
+    },
+    {
+      "evidence": "ブラウザで使うサービス。ログインは確認していません",
+      "key": "youtube",
+      "logged_in": null
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+bin/
+obj/
+mocks/
+*.user
+.vs/
+
+artifacts/

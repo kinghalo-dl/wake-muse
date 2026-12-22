@@ -1,0 +1,168 @@
+{
+ "name": "call-card",
+ "source": "handwritten",
+ "capturedAt": "2026-12-22",
+ "note": "160x274のカードに映像が全面、下に操作のピル",
+ "window": {
+  "innerWidth": 430,
+  "innerHeight": 700
+ },
+ "url": "https://muse.ai/thread/masked",
+ "expect": {
+  "card": true,
+  "mode": "avatar",
+  "presentedOk": true,
+  "end": "end"
+ },
+ "root": {
+  "tag": "div",
+  "rect": {
+   "left": 0,
+   "top": 0,
+   "width": 430,
+   "height": 700
+  },
+  "children": [
+   {
+    "tag": "textarea",
+    "rect": {
+     "left": 20,
+     "top": 640,
+     "width": 390,
+     "height": 44
+    },
+    "attrs": {
+     "aria-label": "Message"
+    }
+   },
+   {
+    "tag": "div",
+    "rect": {
+     "left": 250,
+     "top": 400,
+     "width": 160,
+     "height": 274
+    },
+    "attrs": {
+     "class": "voice-video-card"
+    },
+    "css": {
+     "position": "fixed",
+     "backgroundColor": "rgb(0,0,0)"
+    },
+    "children": [
+     {
+      "tag": "div",
+      "rect": {
+       "left": 250,
+       "top": 400,
+       "width": 160,
+       "height": 274
+      },
+      "children": [
+       {
+        "tag": "video",
+        "rect": {
+         "left": 250,
+         "top": 400,
+         "width": 160,
+         "height": 274
+        },
+        "attrs": {
+         "class": "h-full w-full"
+        },
+        "readyState": 4,
+        "videoWidth": 360,
+        "videoHeight": 616
+       }
+      ]
+     },
+     {
+      "tag": "div",
+      "rect": {
+       "left": 264,
+       "top": 614,
+       "width": 132,
+       "height": 52
+      },
+      "attrs": {
+       "class": "controls"
+      },
+      "css": {
+       "position": "absolute"
+      },
+      "children": [
+       {
+        "tag": "button",
+        "rect": {
+         "left": 272,
+         "top": 622,
+         "width": 36,
+         "height": 36
+        },
+        "attrs": {
+         "aria-label": "Speaker"
+        }
+       },
+       {
+        "tag": "button",
+        "rect": {
+         "left": 312,
+         "top": 622,
+         "width": 36,
+         "height": 36
+        },
+        "attrs": {
+         "aria-label": "Mute microphone"
+        },
+        "ref": "mute"
+       },
+       {
+        "tag": "button",
+        "rect": {
+         "left": 352,
+         "top": 622,
+         "width": 36,
+         "height": 36
+        },
+        "attrs": {
+         "aria-label": "End call"
+        },
+        "ref": "end",
+        "css": {
+         "backgroundColor": "rgb(220, 38, 38)"
+        },
+        "children": [
+         {
+          "tag": "svg",
+          "rect": {
+           "left": 0,
+           "top": 0,
+           "width": 20,
+           "height": 20
+          },
+          "children": [
+           {
+            "tag": "path",
+            "rect": {
+             "left": 0,
+             "top": 0,
+             "width": 20,
+             "height": 20
+            },
+            "attrs": {
+             "d": "M22 16.92v3a2 2 0 0 1-2.18 2"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "script": "call"
+}

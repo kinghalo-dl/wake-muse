@@ -1,0 +1,334 @@
+[
+  {
+    "name": "muse_users",
+    "type": "auth",
+    "listRule": null,
+    "viewRule": "id = @request.auth.id",
+    "createRule": null,
+    "updateRule": null,
+    "deleteRule": null,
+    "fields": [
+      {
+        "name": "name",
+        "type": "text",
+        "required": false,
+        "max": 255
+      },
+      {
+        "name": "role",
+        "type": "select",
+        "required": true,
+        "maxSelect": 1,
+        "values": [
+          "muse",
+          "app"
+        ]
+      }
+    ],
+    "passwordAuth": {
+      "enabled": true,
+      "identityFields": [
+        "email"
+      ]
+    },
+    "oauth2": {
+      "enabled": false
+    },
+    "otp": {
+      "enabled": false
+    },
+    "mfa": {
+      "enabled": false
+    }
+  },
+  {
+    "name": "muse_commands",
+    "type": "base",
+    "listRule": "@request.auth.role = \"muse\" || @request.auth.role = \"app\"",
+    "viewRule": "@request.auth.role = \"muse\" || @request.auth.role = \"app\"",
+    "createRule": "@request.auth.role = \"muse\" && @request.body.status = \"pending\"",
+    "updateRule": "@request.auth.role = \"app\"",
+    "deleteRule": "@request.auth.role = \"muse\"",
+    "fields": [
+      {
+        "name": "kind",
+        "type": "select",
+        "required": true,
+        "maxSelect": 1,
+        "values": [
+          "shell",
+          "capture",
+          "input",
+          "uia",
+          "file",
+          "verb"
+        ]
+      },
+      {
+        "name": "status",
+        "type": "select",
+        "required": true,
+        "maxSelect": 1,
+        "values": [
+          "pending",
+          "queued",
+          "running",
+          "done",
+          "failed",
+          "error",
+          "blocked",
+          "denied",
+          "expired",
+          "discarded",
+          "cancelled",
+          "timed_out",
+          "queue_timed_out",
+          "emergency_stopped",
+          "interrupted"
+        ]
+      },
+      {
+        "name": "command",
+        "type": "text",
+        "required": false,
+        "max": 100000
+      },
+      {
+        "name": "payload",
+        "type": "text",
+        "required": false,
+        "max": 100000
+      },
+      {
+        "name": "cwd",
+        "type": "text",
+        "required": false,
+        "max": 1000
+      },
+      {
+        "name": "purpose",
+        "type": "text",
+        "required": false,
+        "max": 1000
+      },
+      {
+        "name": "elevate",
+        "type": "bool",
+        "required": false
+      },
+      {
+        "name": "stdout",
+        "type": "text",
+        "required": false,
+        "max": 100000
+      },
+      {
+        "name": "stderr",
+        "type": "text",
+        "required": false,
+        "max": 100000
+      },
+      {
+        "name": "exit_code",
+        "type": "number",
+        "required": false,
+        "onlyInt": true
+      },
+      {
+        "name": "attachment",
+        "type": "file",
+        "required": false,
+        "maxSelect": 1,
+        "maxSize": 20971520,
+        "protected": true
+      },
+      {
+        "name": "options",
+        "type": "text",
+        "required": false,
+        "max": 20000
+      },
+      {
+        "name": "result",
+        "type": "text",
+        "required": false,
+        "max": 100000
+      },
+      {
+        "name": "created",
+        "type": "autodate",
+        "onCreate": true,
+        "onUpdate": false
+      },
+      {
+        "name": "updated",
+        "type": "autodate",
+        "onCreate": true,
+        "onUpdate": true
+      }
+    ],
+    "indexes": [
+      "CREATE INDEX idx_muse_commands_status ON muse_commands (status, created)"
+    ]
+  },
+  {
+    "name": "muse_session",
+    "type": "base",
+    "listRule": "@request.auth.role = \"muse\" || @request.auth.role = \"app\"",
+    "viewRule": "@request.auth.role = \"muse\" || @request.auth.role = \"app\"",
+    "createRule": "@request.auth.role = \"app\"",
+    "updateRule": "@request.auth.role = \"app\"",
+    "deleteRule": null,
+    "fields": [
+      {
+        "name": "heartbeat_at",
+        "type": "date",
+        "required": false
+      },
+      {
+        "name": "app_version",
+        "type": "text",
+        "required": false,
+        "max": 255
+      },
+      {
+        "name": "permission_level",
+        "type": "number",
+        "required": false,
+        "onlyInt": true
+      },
+      {
+        "name": "fg_title",
+        "type": "text",
+        "required": false,
+        "max": 512
+      },
+      {
+        "name": "context_json",
+        "type": "text",
+        "required": false,
+        "max": 20000
+      },
+      {
+        "name": "context_at",
+        "type": "date",
+        "required": false
+      },
+      {
+        "name": "context_line",
+        "type": "text",
+        "required": false,
+        "max": 1000
+      },
+      {
+        "name": "pc_control",
+        "type": "bool",
+        "required": false
+      },
+      {
+        "name": "admin_mode",
+        "type": "bool",
+        "required": false
+      },
+      {
+        "name": "executing",
+        "type": "bool",
+        "required": false
+      },
+      {
+        "name": "created",
+        "type": "autodate",
+        "onCreate": true,
+        "onUpdate": false
+      },
+      {
+        "name": "updated",
+        "type": "autodate",
+        "onCreate": true,
+        "onUpdate": true
+      }
+    ]
+  },
+  {
+    "name": "muse_emergency",
+    "type": "base",
+    "listRule": "@request.auth.role = \"muse\" || @request.auth.role = \"app\"",
+    "viewRule": "@request.auth.role = \"muse\" || @request.auth.role = \"app\"",
+    "createRule": "@request.auth.role = \"muse\" && @request.body.status = \"pending\"",
+    "updateRule": "@request.auth.role = \"app\"",
+    "deleteRule": "@request.auth.role = \"muse\"",
+    "fields": [
+      {
+        "name": "action",
+        "type": "select",
+        "required": true,
+        "maxSelect": 1,
+        "values": [
+          "status",
+          "log",
+          "job_cancel",
+          "emergency_stop",
+          "restart"
+        ]
+      },
+      {
+        "name": "status",
+        "type": "select",
+        "required": true,
+        "maxSelect": 1,
+        "values": [
+          "pending",
+          "running",
+          "done",
+          "failed",
+          "expired"
+        ]
+      },
+      {
+        "name": "payload",
+        "type": "text",
+        "required": false,
+        "max": 20000
+      },
+      {
+        "name": "stdout",
+        "type": "text",
+        "required": false,
+        "max": 100000
+      },
+      {
+        "name": "stderr",
+        "type": "text",
+        "required": false,
+        "max": 100000
+      },
+      {
+        "name": "exit_code",
+        "type": "number",
+        "required": false,
+        "onlyInt": true
+      },
+      {
+        "name": "result",
+        "type": "text",
+        "required": false,
+        "max": 100000
+      },
+      {
+        "name": "created",
+        "type": "autodate",
+        "onCreate": true,
+        "onUpdate": false
+      },
+      {
+        "name": "updated",
+        "type": "autodate",
+        "onCreate": true,
+        "onUpdate": true
+      }
+    ],
+    "indexes": [
+      "CREATE INDEX idx_muse_emergency_status ON muse_emergency (status, created)"
+    ]
+  }
+]

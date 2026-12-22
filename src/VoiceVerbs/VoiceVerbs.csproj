@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <!-- 音声動詞の中身。WPF にも中継にも OS の API にも依存しない。
+         SMTC / CoreAudio / Win32 は隣の VoiceVerbs.Windows が持ち、
+         ここは振り分け・戻り値の形・音声ウィンドウ・スナップショット・
+         天気キャッシュ・温めの判断だけを持つ。wake-muse へは
+         BridgeEngine と同じくフォルダごと移せる。 -->
+  </PropertyGroup>
+</Project>
