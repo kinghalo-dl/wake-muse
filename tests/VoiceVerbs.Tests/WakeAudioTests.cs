@@ -99,6 +99,19 @@ static class WakeAudioTests
         var flat = WakeAudioFilter.ToSamples([WakeAudioFilter.PrepareRedecode([raw], shelf: 0)]);
         Check.That(HighEnergy(samples) > HighEnergy(flat) * 1.5, "高域の棚が効いていない");
         Check.Equal(0, WakeAudioFilter.PrepareRedecode([new byte[3200]], 1.5).Length, "無音の区間");
+        // 今朝の聞き直し失敗相当。生ピーク0.040でも目標の0.9まで上げる
+        var quiet = new double[16000];
+        for (var i = 0; i < quiet.Length; i++)
+            quiet[i] = 0.040 * Math.Sin(2 * Math.PI * 180 * i / 16000);
+        var quietRaw = new byte[quiet.Length * 2];
+        for (var i = 0; i < quiet.Length; i++)
+        {
+            var v = (short)Math.Round(quiet[i] * 32767);
+            quietRaw[i * 2] = (byte)(v & 0xFF); quietRaw[i * 2 + 1] = (byte)((v >> 8) & 0xFF);
+        }
+        var quietPeak = WakeAudioFilter.ToSamples([WakeAudioFilter.PrepareRedecode([quietRaw], shelf: 1.5)])
+            .Max(x => Math.Abs(x));
+        Check.That(quietPeak is > 0.85 and <= 0.91, $"peak 0.040 が正規化されていない: {quietPeak}");
         return Task.CompletedTask;
     }
 

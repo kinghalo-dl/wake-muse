@@ -223,8 +223,17 @@ internal static class CallScript
           v -= Math.max(0, r.top - dip(30)) * 0.4;
           return v;
         }
-        function pickPhone() { let best = null, bestV = TH.phoneMinScore;
-          for (const b of phoneCandidates()) { const v = scorePhone(b); if (v > bestV) { bestV = v; best = b; } }
+        // ラベルが通話語彙に合う候補。無効でも残す。無効な「通話」を
+        // 点数から外すと、隣の丸いアイコンが繰り上がって押される
+        function labeledPhone() {
+          return phoneCandidates().filter(b => RE.call.test(label(b)));
+        }
+        function pickPhone() {
+          const labeled = labeledPhone();
+          // 一致候補がある回は、その中だけを見る。無効なら押さない
+          const pool = labeled.length ? labeled : phoneCandidates();
+          let best = null, bestV = TH.phoneMinScore;
+          for (const b of pool) { const v = scorePhone(b); if (v > bestV) { bestV = v; best = b; } }
           return best ? { el: best, score: Math.round(bestV) } : null; }
         // 記録用の内訳。scorePhone と同じ項目を並べるだけで、点数には使わない
         function phoneParts(b) {
@@ -1085,7 +1094,9 @@ internal static class CallScript
             summary: ACTION === 'summary' ? callSummary() : '',
             diag: [diag || '', extra].filter(Boolean).join(' '),
             url: location.href,
-            phone: probe ? !!pickPhone() : false,
+            // 一致候補が無効な回も、待ちの対象として電話ありにする。
+            // ここで落とすと、開始前の待ちが別ボタン無しのまま40秒粘る
+            phone: probe ? (!!pickPhone() || labeledPhone().length > 0) : false,
             composer: probe ? !!composer() : false });
         };
 
@@ -1156,6 +1167,10 @@ internal static class CallScript
           if (P.chatId && !decodeURIComponent(location.href).toLowerCase().includes(P.chatId.toLowerCase()))
             return out(null, 'gate failed: not the call chat');
           if (!composer()) return out(null, 'gate failed: no composer');
+          const labeled = labeledPhone();
+          if (labeled.length && labeled.every(b => b.disabled))
+            return out(null, 'phone disabled label=' + ((label(labeled[0]) || '-').slice(0, 40))
+              + ' n=' + labeled.length);
           const p = pickPhone();
           if (!p) return out(null, 'no phone button');
           p.el.click();

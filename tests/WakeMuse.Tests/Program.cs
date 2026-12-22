@@ -904,6 +904,11 @@ Check("探索の記録は通話ボタンが外れた条件を残す",
     phoneLog.Any(l => l.Contains("reject label=通話") && l.Contains("why=top")));
 Check("探索の記録は読めない結果でも落ちない",
     PhoneSearchLog.Format("left", "not-json")[0].StartsWith("phone search side=left unreadable"));
+Check("通話ボタン待ちの間隔と上限", PhoneWait.IntervalMs == 250 && PhoneWait.TimeoutMs == 8000);
+Check("通話ボタン待ちの経過を残す",
+    PhoneWait.Scan(2, "phone disabled label=通話 n=1") == "phone wait scan=2 phone disabled label=通話 n=1"
+    && PhoneWait.Enabled(3) == "phone wait enabled scan=3"
+    && PhoneWait.Timeout(32) == "phone wait timeout scans=32 intervalMs=250 limitMs=8000");
 
 Console.WriteLine(failed == 0 ? $"all {total} checks passed" : $"{failed}/{total} checks failed");
 return failed == 0 ? 0 : 1;

@@ -296,6 +296,29 @@ internal sealed class CallSession(FeatureContext f)
         _timing += $" armedMs={Environment.TickCount64 - _t0}";
         await LogPhoneSearchAsync();
         var started = await ScriptAsync("start");
+        var waitScan = 0;
+        var waitFrom = Environment.TickCount64;
+        // 一致する通話ボタンが無効なあいだは押さず、短い間隔で見直す。
+        // 別ボタンを押してカードが出ないより、何も押さずに戻る方が正しい
+        while (started.Diag.Contains("phone disabled"))
+        {
+            waitScan++;
+            Log.Write(PhoneWait.Scan(waitScan, started.Diag));
+            if (Environment.TickCount64 - waitFrom >= PhoneWait.TimeoutMs)
+            {
+                Log.Write(PhoneWait.Timeout(waitScan));
+                await LogPhoneSearchAsync();
+                _timing += $" phoneMs={Environment.TickCount64 - _t0}";
+                Log.Write($"call start ({source}): {started.Diag} definitions={f.Defs.Version} " + _timing);
+                await AbortStartAsync();
+                return false;
+            }
+            await Task.Delay(PhoneWait.IntervalMs);
+            await LogPhoneSearchAsync();
+            started = await ScriptAsync("start");
+        }
+        if (waitScan > 0 && (started.Diag.Contains("phone clicked") || started.Diag.Contains("card already")))
+            Log.Write(PhoneWait.Enabled(waitScan));
         _timing += $" phoneMs={Environment.TickCount64 - _t0}";
         Log.Write($"call start ({source}): {started.Diag} definitions={f.Defs.Version} " + _timing);
         if (!started.Diag.Contains("phone clicked") && !started.Diag.Contains("card already"))

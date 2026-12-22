@@ -651,6 +651,33 @@ test('左の通話開始は今までどおり電話を押せる', () => {
   eq(p.phone.clicks, 1);
   assert(!p.phone.hasAttribute('data-wake-phone-hidden'), '左の電話まで消えた');
 });
+test('無効な通話ボタンがあるときは別のボタンを押さない', () => {
+  const p = makePage(null, { w: 936, h: 800 });
+  p.phone.setAttribute('aria-label', '通話');
+  p.phone.disabled = true;
+  const reaction = btn('リアクションする', R(486, 5, 27, 27), {
+    children: [h('svg', {}, { rect: R(0, 0, 20, 20) },
+      [h('path', { d: 'M22 16.92v3a2 2 0 0 1-2.18 2' }, { rect: R(0, 0, 20, 20) })])]
+  });
+  p.header.appendChild(reaction);
+  const r = p.run('start');
+  has(r.diag, 'phone disabled');
+  eq(p.phone.clicks, 0, '無効な通話を押した');
+  eq(reaction.clicks, 0, 'リアクションするを押した');
+  eq(p.run('probe').phone, true, '無効な通話を電話なしと見た');
+  p.phone.disabled = false;
+  has(p.run('start').diag, 'phone clicked');
+  eq(p.phone.clicks, 1, '有効になった通話を押していない');
+  eq(reaction.clicks, 0, '有効化のあと別ボタンを押した');
+});
+test('通話ラベルが無いときは従来の点数で選ぶ', () => {
+  const p = makePage(null);
+  p.phone.remove();
+  const icon = btn(null, R(380, 10, 36, 36), { children: [svgPhone()] });
+  p.header.appendChild(icon);
+  has(p.run('start').diag, 'phone clicked');
+  eq(icon.clicks, 1);
+});
 
 function titlePage(o = {}) {
   const win = { innerWidth: o.w ?? 907, innerHeight: 644 };
