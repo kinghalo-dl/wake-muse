@@ -125,7 +125,7 @@ internal static class CallScript
 
         // 左のチャット（hide-phone）には遷移ガードを入れない。左は読み直しも
         // 遷移も本人の自由で、通話は右のページの中にある
-        if (!window.__wakeGuardInstalled && ACTION !== 'hide-phone' && ACTION !== 'show-phone') {
+        if (!window.__wakeGuardInstalled && ACTION !== 'hide-phone' && ACTION !== 'show-phone' && ACTION !== 'phone-log') {
           window.__wakeGuardInstalled = true;
           document.addEventListener('click', e => {
             // 通話中は遷移の入口（上端の帯・下端のタブ帯・リンク・戻る）を止める。
@@ -226,6 +226,23 @@ internal static class CallScript
         function pickPhone() { let best = null, bestV = TH.phoneMinScore;
           for (const b of phoneCandidates()) { const v = scorePhone(b); if (v > bestV) { bestV = v; best = b; } }
           return best ? { el: best, score: Math.round(bestV) } : null; }
+        // 記録用の内訳。scorePhone と同じ項目を並べるだけで、点数には使わない
+        function phoneParts(b) {
+          const l = label(b), r = rect(b);
+          if (b.disabled) return 'disabled';
+          const parts = [];
+          if (RE.call.test(l)) parts.push('label:' + W.phoneCallLabel);
+          if (RE.exclude.test(l)) parts.push('exclude:' + W.phoneExcludeLabel);
+          const svg = b.querySelector('svg');
+          if (svg && !shortText(b)) parts.push('svg:' + W.phoneSvgNoText);
+          if (svg) { const d = [...svg.querySelectorAll('path')].map(p => p.getAttribute('d')||'').join(' ');
+            if ((d.match(/[aA]/g)||[]).length >= 2) parts.push('arcs:' + W.phoneArcs);
+            if (phoneSvgRe.test(d)) parts.push('sig:' + W.phoneSvgSignature); }
+          if (Math.abs(r.width - r.height) < dip(8)) parts.push('square:' + W.phoneSquare);
+          parts.push('right:' + Math.round(Math.max(0, (r.left / Math.max(1, innerWidth)) * W.phoneRight)));
+          parts.push('top:-' + Math.round(Math.max(0, r.top - dip(30)) * 0.4));
+          return parts.join(',');
+        }
 
         // ── 左のチャットの電話ボタンを隠す（通話の間だけ） ──
         // 右は通話中に同じチャットをもう1枚開いたもので、公式の電話ボタンも
@@ -1103,6 +1120,33 @@ internal static class CallScript
           else { st.muted = st.muted === null ? true : !st.muted; st.muteSource = 'press'; }
           muteForced = st.muted;
           return out(c, 'call-mute clicked presses=' + st.mutePresses);
+        }
+        if (ACTION === 'phone-log') {
+          // 記録だけ。候補の条件も点数も pickPhone も変えない
+          const box = b => { const r = rect(b); return {
+            label: (label(b) || '').slice(0, 40),
+            top: rnd(r.top), left: rnd(r.left), w: rnd(r.width), h: rnd(r.height),
+            off: !!b.disabled, score: Math.round(scorePhone(b)), parts: phoneParts(b) }; };
+          const why = b => {
+            const miss = [];
+            if (isOurs(b)) miss.push('ours');
+            const r = rect(b);
+            if (!(r.top < Math.min(dip(DIM.phoneTopLimitDip), innerHeight * 0.3) && r.bottom > 0)) miss.push('top');
+            if (!(r.width >= Math.max(4, dip(DIM.phoneMinDip)) && r.width <= dip(DIM.phoneMaxDip)
+              && r.height >= Math.max(4, dip(DIM.phoneMinDip)) && r.height <= dip(DIM.phoneMaxDip))) miss.push('size');
+            if (!shown(b)) miss.push('hidden');
+            return miss;
+          };
+          const rejected = [];
+          for (const b of document.querySelectorAll(SEL.buttons)) {
+            if (!RE.call.test(label(b))) continue;
+            const miss = why(b);
+            if (miss.length) rejected.push({ ...box(b), why: miss.join(',') });
+          }
+          const picked = pickPhone();
+          return JSON.stringify({ w: innerWidth, h: innerHeight,
+            picked: picked ? box(picked.el) : null,
+            cands: phoneCandidates().map(box), rejected });
         }
         if (ACTION === 'start') {
           const c = pickCard(); if (c) return out(c, 'card already there');

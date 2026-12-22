@@ -119,6 +119,28 @@ internal sealed class CallSession(FeatureContext f)
         bool? CallMuted = null, string Presented = "", bool PresentedOk = false,
         string Summary = "", bool? MediaLive = null);
 
+    /// <summary>押す直前の探索結果を残す。失敗しても通話開始は止めない。</summary>
+    async Task LogPhoneSearchAsync()
+    {
+        try
+        {
+            foreach (var line in PhoneSearchLog.Format("left", await f.Chat.PhoneSearchJsonAsync()))
+                Log.Write(line);
+            var core = f.CallPage.Core;
+            var json = "";
+            if (core is not null)
+            {
+                var raw = await core.ExecuteScriptAsync(CallScript.Build(
+                    f.Defs.Json, "phone-log", 1, f.S.Muted, Active || Starting,
+                    _chatId.Length > 0 ? _chatId : f.S.CallChatId.Trim()));
+                json = JsonSerializer.Deserialize<string>(raw) ?? "";
+            }
+            foreach (var line in PhoneSearchLog.Format("right", json))
+                Log.Write(line);
+        }
+        catch (Exception ex) { Log.Write("phone search failed: " + ex.Message); }
+    }
+
     /// <summary>通話スクリプトは右の通話専用でだけ走る。</summary>
     public async Task<Probe> ScriptAsync(string action)
     {
@@ -272,6 +294,7 @@ internal sealed class CallSession(FeatureContext f)
             return false;
         }
         _timing += $" armedMs={Environment.TickCount64 - _t0}";
+        await LogPhoneSearchAsync();
         var started = await ScriptAsync("start");
         _timing += $" phoneMs={Environment.TickCount64 - _t0}";
         Log.Write($"call start ({source}): {started.Diag} definitions={f.Defs.Version} " + _timing);

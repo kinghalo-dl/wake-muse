@@ -888,5 +888,22 @@ Check("出し直しは1回だけ", slow.Take() && !slow.Take() && !slow.ShouldWa
 slow.OnSuccess();
 Check("読めた後はまた1回使える", slow.ShouldWatch("https://muse.ai/", false) && slow.Take());
 
+// 電話ボタン探索の記録。整形だけで、探索の条件はここでは見ない
+var phoneLog = PhoneSearchLog.Format("right",
+    """
+    {"w":940,"h":800,"picked":{"label":"通話","top":14,"left":860,"w":36,"h":36,"off":false,"score":1145,"parts":"label:1000,square:40,right:105"},
+     "cands":[{"label":"通話","top":14,"left":860,"w":36,"h":36,"off":false,"score":1145,"parts":"label:1000,square:40,right:105"}],
+     "rejected":[{"label":"通話","top":220,"left":10,"w":36,"h":36,"off":false,"score":900,"parts":"label:1000","why":"top"}]}
+    """);
+Check("探索の記録は画面の大きさと押したボタンを残す",
+    phoneLog[0] == "phone search side=right view=940x800 picked=通話 score=1145");
+Check("探索の記録は候補の位置と点数の内訳を残す",
+    phoneLog.Any(l => l.Contains("cand label=通話 top=14 left=860 w=36 h=36 off=0 score=1145")
+        && l.Contains("parts=label:1000,square:40,right:105")));
+Check("探索の記録は通話ボタンが外れた条件を残す",
+    phoneLog.Any(l => l.Contains("reject label=通話") && l.Contains("why=top")));
+Check("探索の記録は読めない結果でも落ちない",
+    PhoneSearchLog.Format("left", "not-json")[0].StartsWith("phone search side=left unreadable"));
+
 Console.WriteLine(failed == 0 ? $"all {total} checks passed" : $"{failed}/{total} checks failed");
 return failed == 0 ? 0 : 1;
