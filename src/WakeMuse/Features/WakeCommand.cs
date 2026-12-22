@@ -23,15 +23,11 @@ namespace WakeMuse.Features;
 internal sealed class WakeCommand(FeatureContext f)
 {
     public bool Busy { get; private set; }
-    // 合言葉を聞いた瞬間に窓を前面で見ていたか。録音の間にこちらが
-    // 窓を出すので、通話を始める時点ではもう分からない
-    bool _wakeInFront;
 
     public void OnWakeHeard()
     {
         // 続きを待つ間（既定1.5秒）、画面が何も変わらないと拾えたのか分からない
         Busy = true;
-        _wakeInFront = f.Window.InFront;
         f.Voice.SetCommandPhase(VoiceVisualState.Listening);
         f.Voice.Flash();   // 合言葉を拾った瞬間。オーブの後光が瞬く
         f.SetVoiceStatus("聞いています…");
@@ -162,7 +158,7 @@ internal sealed class WakeCommand(FeatureContext f)
         f.CallVoice.Queue(new CallVoice.PendingCallVoice(TimeStretch.Wav(pcm),
             Math.Clamp(f.S.CallMicGainPercent, 50, 600) / 100.0,
             Math.Clamp(f.S.CallReplyVolumePercent, 50, 400) / 100.0, probe, skipJs));
-        if (!await f.Call.StartAsync("wake-command", _wakeInFront))
+        if (!await f.Call.StartAsync("wake-command"))
         {
             f.CallVoice.Clear();
             return false;

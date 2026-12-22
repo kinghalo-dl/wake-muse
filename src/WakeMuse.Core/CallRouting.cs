@@ -1,21 +1,26 @@
 namespace WakeMuse.Core;
 
+/// <summary>通話の入口。声（合言葉・声の命令）か、ボタン（画面の通話ボタン・トレイ）か。</summary>
+public enum CallEntry { Voice, Button }
+
 /// <summary>
-/// 通話をどのチャットで始めるかの決定（2026-12-22 作者決定）。
+/// 通話をどのチャットで始めるかの決定（2026-12-22 夜、作者決定で入口基準に変更）。
 ///
-/// 窓を前面で見ていてチャットを開いている回は、そのページのまま
-/// 通話を始める。見ているチャットを通話用へ勝手に移すと、遷移の
-/// 読み込み（実機では数秒、muse.ai が 503 の白いページを返す回は
-/// 10秒超）がそのまま通話開始の待ち時間になり、しかも通話が終わった
-/// あとに元のチャットへ戻る遷移まで付いてくる。遅さの本丸はここだった。
+/// 声で入った回（合言葉・声の命令）は、どのチャットを開いていても
+/// まず通話用チャットへ遷移してから通話を始める。ベッドから
+/// 「ミューズ」と言ったときに、最後に開いていた作業のチャットへ
+/// 通話が入る形にはしない。
 ///
-/// バックグラウンドから呼ばれた回（隠れている、または前面に無い）は
-/// 通話用サブチャットへ行く。ベッドから「ミューズ」と言ったときに、
-/// 最後に開いていた作業のチャットへ通話が入る形にはしない。
+/// ボタンで入った回は遷移せず、今開いているページのまま通話を
+/// 始める。見ているチャットを通話用へ勝手に移すと、遷移の読み込み
+/// （実機では数秒、muse.ai が 503 の白いページを返す回は10秒超）が
+/// そのまま通話開始の待ち時間になり、しかも通話が終わったあとに
+/// 元のチャットへ戻る遷移まで付いてくる。
 ///
-/// 前面にいてもチャットではない画面（ホーム等）では、そのページで
-/// 通話を始める根拠が無いので通話用へ行く。通話用が未設定の回は、
-/// 前面のチャットがある回だけそこで始められる。
+/// 通話用が未設定の回は、声でも遷移せず今のページで始める
+/// （通話自体を失敗させない）。ボタンで、チャットではない画面
+/// （ホーム等）を開いている回は、そのページで始める根拠が無いので
+/// 通話用へ行く（通話用も無ければ始められない）。
 ///
 /// ここは判定だけ。右の通話専用がそのチャットを持っているかはアプリ側が見る。
 /// </summary>
@@ -33,23 +38,32 @@ public static class CallRouting
             : "current";
     }
 
-    /// <param name="inFront">窓が出ていて前面にあるか。呼び側は
-    /// 呼び出しの瞬間の姿を渡す。合言葉の命令は録音の間に窓を出すので、
-    /// 通話を始める時点の姿で判定すると全部「見ている」になってしまう。</param>
+    /// <param name="entry">入口（声かボタンか）。呼び側が入口ごとに固定で渡す。</param>
     /// <param name="currentUrl">今開いているページのURL。</param>
     /// <param name="dedicatedId">設定された通話用チャットのID（空でもよい）。</param>
-    public static Target Decide(bool inFront, string? currentUrl, string? dedicatedId)
+    public static Target Decide(CallEntry entry, string? currentUrl, string? dedicatedId)
     {
         var dedicated = (dedicatedId ?? "").Trim();
         var current = ChatUrl.ExtractChatId(currentUrl) ?? "";
-        if (inFront && current.Length > 0)
-            return new Target(current,
-                dedicated.Length > 0 && current.Equals(dedicated, StringComparison.OrdinalIgnoreCase),
-                Navigate: false);
+        var currentIsDedicated = dedicated.Length > 0
+            && current.Equals(dedicated, StringComparison.OrdinalIgnoreCase);
+        if (entry == CallEntry.Voice)
+        {
+            // 声: 通話用へ。未設定なら今のページ（遷移なし）で始める。
+            if (dedicated.Length > 0)
+                return new Target(dedicated, Dedicated: true, Navigate: !currentIsDedicated);
+            return new Target(current, Dedicated: false, Navigate: false);
+        }
+        // ボタン: 今のページのまま。チャットでない画面の回だけ通話用へ。
+        if (current.Length > 0)
+            return new Target(current, currentIsDedicated, Navigate: false);
         if (dedicated.Length == 0) return new Target("", false, false);
-        return new Target(dedicated, Dedicated: true,
-            Navigate: !current.Equals(dedicated, StringComparison.OrdinalIgnoreCase));
+        return new Target(dedicated, Dedicated: true, Navigate: true);
     }
+
+    /// <summary>開始の source 文字列から入口を決める。声の経路は wake-word / wake-command。</summary>
+    public static CallEntry EntryOf(string? source) =>
+        source is "wake-word" or "wake-command" ? CallEntry.Voice : CallEntry.Button;
 }
 
 /// <summary>
@@ -164,16 +178,13 @@ public static class DictationRules
 }
 
 /// <summary>
-/// 右の通話専用が待機するチャット（2026-12-22 作者案）。左はチャットの
-/// まま触らず、通話は毎回右で始める。だから右が今どのチャットを
-/// 持っているかが、通話開始の速さを全部決める。
+/// 右の通話専用が待機するチャット（2026-12-22 夜、入口基準に合わせて整理）。
+/// 左はチャットのまま触らず、通話は毎回右で始める。だから右が今どの
+/// チャットを持っているかが、通話開始の速さを全部決める。
 ///
-/// 窓を前面で見ていて左がスレッドのチャットなら、右はそのチャットへ
-/// 追従して待機する（その回は見ているチャットで通話が始まるため）。
-/// 隠れている・前面に無い・左がホームやメインチャットの回は通話用だ。
-/// 合言葉は通話用で始まる決まりなので、隠れたら右を通話用へ移す。
-/// 左も隠れた回だけ通話用へ移すが、そちらは HiddenStandby の分だ
-/// （文字起こしが左に出るためで、通話の速さは右だけで決まる）。
+/// 声の回は通話用で始まる決まりなので、待機先は通話用があれば常に
+/// 通話用にする（前面・背景で切り替えない）。通話用が未設定の回だけ、
+/// ボタンで今のページから始める回に備えて左のチャットへ追従する。
 ///
 /// ここは「どこで待機するか」の判定だけ。左が落ち着くまで少し置くこと、
 /// 短い間の切り替えは最後の1つだけに移ることはアプリ側のタイマーが持つ。
@@ -187,15 +198,12 @@ public static class CallStandby
         public bool HasTarget => ChatId.Length > 0;
     }
 
-    public static Target Decide(bool inFront, string? leftUrl, string? dedicatedId)
+    public static Target Decide(string? leftUrl, string? dedicatedId)
     {
         var dedicated = (dedicatedId ?? "").Trim();
+        if (dedicated.Length > 0) return new Target(dedicated, "dedicated");
         var current = ChatUrl.ExtractChatId(leftUrl) ?? "";
-        if (inFront && current.Length > 0)
-            return new Target(current,
-                dedicated.Length > 0 && current.Equals(dedicated, StringComparison.OrdinalIgnoreCase)
-                    ? "dedicated" : "follow");
-        return dedicated.Length > 0 ? new Target(dedicated, "dedicated") : new Target("", "");
+        return current.Length > 0 ? new Target(current, "follow") : new Target("", "");
     }
 }
 

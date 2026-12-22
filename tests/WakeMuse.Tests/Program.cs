@@ -493,32 +493,44 @@ Check("手渡しは印と起動役があるときだけ", SelfUpdate.ShouldHandO
 Check("手渡しは起動役からの回ではしない",
     !SelfUpdate.ShouldHandOff(true, true, new[] { SelfUpdate.AppliedArg }));
 
-// ── 通話先の決定（2026-12-22）── 前面で見ていればそのチャット、
+// ── 通話先の決定（2026-12-22 夜、入口基準）── 声は通話用へ遷移、ボタンは今のページ
 // バックグラウンドからなら通話用。遷移が要るかどうかまでここで決まる
 var dedicated = "aaaaaaaa-1111-2222-3333-444444444444";
 var other = "bbbbbbbb-1111-2222-3333-444444444444";
 string Thread(string x) => $"https://muse.ai/thread/{x}";
-Check("前面で別のチャットならそのページで通話",
-    CallRouting.Decide(true, Thread(other), dedicated) == new CallRouting.Target(other, false, false));
-Check("前面で通話用なら遷移なし",
-    CallRouting.Decide(true, Thread(dedicated), dedicated) == new CallRouting.Target(dedicated, true, false));
-Check("バックグラウンドで別のチャットなら通話用へ遷移",
-    CallRouting.Decide(false, Thread(other), dedicated) == new CallRouting.Target(dedicated, true, true));
-Check("バックグラウンドでも通話用にいれば遷移しない",
-    CallRouting.Decide(false, Thread(dedicated), dedicated) == new CallRouting.Target(dedicated, true, false));
-Check("前面でもホームなら通話用へ",
-    CallRouting.Decide(true, "https://muse.ai/", dedicated) == new CallRouting.Target(dedicated, true, true));
-Check("通話用が未設定でも前面のチャットでは始められる",
-    CallRouting.Decide(true, Thread(other), "") == new CallRouting.Target(other, false, false));
-Check("通話用が未設定でバックグラウンドなら始めない",
-    !CallRouting.Decide(false, Thread(other), "").CanStart);
+Check("声で別のチャットを開いていれば通話用へ遷移してから始める",
+    CallRouting.Decide(CallEntry.Voice, Thread(other), dedicated) == new CallRouting.Target(dedicated, true, true));
+Check("声でも通話用にいれば遷移しない",
+    CallRouting.Decide(CallEntry.Voice, Thread(dedicated), dedicated) == new CallRouting.Target(dedicated, true, false));
+Check("声でホームを開いていれば通話用へ",
+    CallRouting.Decide(CallEntry.Voice, "https://muse.ai/", dedicated) == new CallRouting.Target(dedicated, true, true));
+Check("声で通話用が未設定なら今のページで始める（遷移なし）",
+    CallRouting.Decide(CallEntry.Voice, Thread(other), "") == new CallRouting.Target(other, false, false));
+Check("声で通話用が未設定でチャットも開いていなければ始められない",
+    !CallRouting.Decide(CallEntry.Voice, "https://muse.ai/", "").CanStart);
+Check("ボタンなら別のチャットでもそのページで始める（遷移なし）",
+    CallRouting.Decide(CallEntry.Button, Thread(other), dedicated) == new CallRouting.Target(other, false, false));
+Check("ボタンで通話用を開いていればそのまま",
+    CallRouting.Decide(CallEntry.Button, Thread(dedicated), dedicated) == new CallRouting.Target(dedicated, true, false));
+Check("ボタンでホームなら通話用へ（そのページでは始められない）",
+    CallRouting.Decide(CallEntry.Button, "https://muse.ai/", dedicated) == new CallRouting.Target(dedicated, true, true));
+Check("ボタンで通話用が未設定なら今のページで始める",
+    CallRouting.Decide(CallEntry.Button, Thread(other), "") == new CallRouting.Target(other, false, false));
+Check("ボタンで通話用が未設定でチャットも開いていなければ始められない",
+    !CallRouting.Decide(CallEntry.Button, "https://muse.ai/", "").CanStart);
 Check("外部のページは今のチャットにしない",
-    CallRouting.Decide(true, $"https://example.com/thread/{other}", dedicated).Navigate);
+    CallRouting.Decide(CallEntry.Voice, $"https://example.com/thread/{other}", dedicated).Navigate
+    && CallRouting.Decide(CallEntry.Button, $"https://example.com/thread/{other}", dedicated).Navigate);
 Check("IDの大文字小文字で取り違えない",
-    !CallRouting.Decide(false, Thread(dedicated.ToUpperInvariant()), dedicated).Navigate);
+    !CallRouting.Decide(CallEntry.Voice, Thread(dedicated.ToUpperInvariant()), dedicated).Navigate);
 Check("ログの名前はIDを含まない",
-    CallRouting.Decide(true, Thread(other), dedicated).Describe == "current"
-    && CallRouting.Decide(false, Thread(other), dedicated).Describe == "dedicated-nav");
+    CallRouting.Decide(CallEntry.Button, Thread(other), dedicated).Describe == "current"
+    && CallRouting.Decide(CallEntry.Voice, Thread(other), dedicated).Describe == "dedicated-nav");
+Check("入口は声の経路だけ声になる",
+    CallRouting.EntryOf("wake-word") == CallEntry.Voice
+    && CallRouting.EntryOf("wake-command") == CallEntry.Voice
+    && CallRouting.EntryOf("tap") == CallEntry.Button
+    && CallRouting.EntryOf("tray-call") == CallEntry.Button);
 
 // ── 音声入力（2026-12-22）── 押す・もう一度・さらにもう一度と、
 // ミュート／通話中で始まらないこと
@@ -563,27 +575,26 @@ Check("合言葉を受けないのは音声入力の流れが終わるまで（�
 WebChecks.Run(Check);   // 空振りの戻し方と、通話の覆いの外し方
 BoundaryChecks.Run(Check, Path.GetDirectoryName(Path.GetDirectoryName(Path.GetFullPath(defsPath))!)!);   // 見た目と機能の境目
 
-// ── 右の通話専用の待機先 ── 見ていれば左へ追従、そうでなければ通話用
-Check("前面で別のチャットなら右は左へ追従",
-    CallStandby.Decide(true, Thread(other), dedicated) == new CallStandby.Target(other, "follow"));
-Check("前面で通話用なら通話用のまま",
-    CallStandby.Decide(true, Thread(dedicated), dedicated) == new CallStandby.Target(dedicated, "dedicated"));
-Check("隠れている・前面に無い回は通話用",
-    CallStandby.Decide(false, Thread(other), dedicated) == new CallStandby.Target(dedicated, "dedicated"));
-Check("前面でもホームやメインチャットなら通話用（通話も通話用で始まる）",
-    CallStandby.Decide(true, "https://muse.ai/", dedicated).ChatId == dedicated
-    && CallStandby.Decide(true, "https://muse.ai/settings", dedicated).ChatId == dedicated);
+// ── 右の通話専用の待機先 ── 通話用があれば常に通話用、無ければ左へ追従
+Check("通話用があれば左が別のチャットでも待機先は通話用",
+    CallStandby.Decide(Thread(other), dedicated) == new CallStandby.Target(dedicated, "dedicated"));
+Check("通話用があればホームや設定でも待機先は通話用",
+    CallStandby.Decide("https://muse.ai/", dedicated).ChatId == dedicated
+    && CallStandby.Decide("https://muse.ai/settings", dedicated).ChatId == dedicated);
 Check("外部のページへは追従しない",
-    CallStandby.Decide(true, $"https://example.com/thread/{other}", dedicated).ChatId == dedicated);
-Check("通話用が未設定でも前面のチャットへは追従する",
-    CallStandby.Decide(true, Thread(other), "").ChatId == other);
-Check("通話用が未設定でバックグラウンドなら待機先が無い",
-    !CallStandby.Decide(false, Thread(other), "").HasTarget);
-Check("待機先は通話の行き先と必ず一致する",
-    new[] { (true, Thread(other)), (true, Thread(dedicated)), (false, Thread(other)),
-            (false, Thread(dedicated)), (true, "https://muse.ai/"), (false, "https://muse.ai/") }
-        .All(c => CallStandby.Decide(c.Item1, c.Item2, dedicated).ChatId
-               == CallRouting.Decide(c.Item1, c.Item2, dedicated).ChatId));
+    CallStandby.Decide($"https://example.com/thread/{other}", dedicated).ChatId == dedicated);
+Check("通話用が未設定なら左のチャットへ追従する",
+    CallStandby.Decide(Thread(other), "") == new CallStandby.Target(other, "follow"));
+Check("通話用が未設定でチャットも開いていなければ待機先が無い",
+    !CallStandby.Decide("https://muse.ai/", "").HasTarget);
+Check("待機先は声の行き先と一致する（通話用がある回）",
+    new[] { Thread(other), Thread(dedicated), "https://muse.ai/" }
+        .All(u => CallStandby.Decide(u, dedicated).ChatId
+               == CallRouting.Decide(CallEntry.Voice, u, dedicated).ChatId));
+Check("待機先はボタンの行き先と一致する（通話用が無い回）",
+    new[] { Thread(other), Thread(dedicated) }
+        .All(u => CallStandby.Decide(u, "").ChatId
+               == CallRouting.Decide(CallEntry.Button, u, "").ChatId));
 
 
 // ── 隠れている間の左の待機（2026-12-22）── 隠れた回だけ左も通話用へ。

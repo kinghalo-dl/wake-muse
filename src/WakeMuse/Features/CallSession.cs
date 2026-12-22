@@ -185,30 +185,28 @@ internal sealed class CallSession(FeatureContext f)
         Log.Write($"call end ({via}): " + ended.Diag);
     }
 
-    public async Task ToggleAsync(string source, bool? inFront = null)
+    public async Task ToggleAsync(string source)
     {
         if (Active)
         {
             await EndAsync("manual");
             return;
         }
-        await StartAsync(source, inFront);
+        await StartAsync(source);
     }
 
-    /// <param name="inFront">呼び出しの瞬間に窓を前面で見ていたか。
-    /// 省略した回は今の姿で判定する。合言葉の命令のように、途中で
-    /// こちらが窓を出す経路は、聞いた瞬間の姿を渡すこと。</param>
     /// <returns>電話ボタンを押すところまで行けたら true。発話つきの回は、
     /// false なら呼び側が文字経路へ落とす。</returns>
-    public async Task<bool> StartAsync(string source, bool? inFront = null)
+    public async Task<bool> StartAsync(string source)
     {
         if (f.S.Muted) { Log.Write($"call not started ({source}): muted"); return false; }
         if (Busy) { f.Parking.ShowForCall(); return false; }
-        var front = inFront ?? f.Window.InFront;
         f.Parking.ShowForCall();
         if (!f.Chat.Ready) return false;
         var current = f.Chat.Url;
-        var target = CallRouting.Decide(front, current, f.S.CallChatId);
+        // 入口で行き先が決まる（2026-12-22 夜の仕様変更）。声は通話用へ
+        // 遷移してから、ボタンは今のページのまま。前面かどうかは見ない。
+        var target = CallRouting.Decide(CallRouting.EntryOf(source), current, f.S.CallChatId);
         if (!target.CanStart)
         {
             f.SetVoiceStatus("通話用チャットが未設定です");

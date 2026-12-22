@@ -81,8 +81,8 @@ internal sealed class WakeControl
             f.Window.ShowInFront();
             return;
         }
-        // 前面で見ていた回はそのチャット、そうでなければ通話用
-        _ = f.Call.StartAsync("wake-word", f.Window.InFront);
+        // 声の入口は通話用チャットで始める（行き先は CallRouting が決める）
+        _ = f.Call.StartAsync("wake-word");
     }
 
     public void Sync()

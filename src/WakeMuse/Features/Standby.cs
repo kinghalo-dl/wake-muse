@@ -121,7 +121,7 @@ internal sealed class Standby(FeatureContext f)
             _leftTimer.Stop(); _leftTimer.Start();
         }
         var left = f.Chat.Url;
-        var target = CallStandby.Decide(f.Window.InFront, left, f.S.CallChatId);
+        var target = CallStandby.Decide(left, f.S.CallChatId);
         if (!target.HasTarget) return;
         if (!await f.CallPage.EnsureAsync()) return;
         if (f.CallBusy || f.VoiceCommandBusy) return;
