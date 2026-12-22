@@ -6,7 +6,20 @@
 
 > **非公式です。** wake-muse は個人プロジェクトで、Meta とは関係がありません。Muse は Meta の製品です。このアプリは muse.ai の画面を WebView で表示し、公式のボタンと通話カードをそのまま使います。Museの規約には自動化に触れる条項があり、この使い方がどう扱われるかは断定できません。利用は自己責任でお願いします。ロゴは使っていません。
 
-<!-- スクリーンショット: 通話中の窓、トレイのメニュー、設定の「起動と接続」。用意できたらここに入れる -->
+## スクリーンショット
+
+<img src="docs/images/size-list-collapsed-call.jpg" width="900" alt="通話中の窓">
+
+通話中は、左にチャット、右に通話の相手が並びます。
+
+<img src="docs/images/size-list-collapsed.jpg" width="900" alt="通常の窓">
+
+窓を小さくすると、並びが変わります。
+
+| メニューが出る大きさ | 小さい窓 |
+|---|---|
+| <img src="docs/images/size-menu.jpg" width="420" alt="メニューが表示される大きさ"> | <img src="docs/images/size-small.jpg" width="280" alt="小さい窓"> |
+| <img src="docs/images/size-menu-call.jpg" width="420" alt="メニューが表示される大きさで通話中"> | <img src="docs/images/size-small-call.jpg" width="280" alt="小さい窓で通話中"> |
 
 ## まず通話だけで使う
 
@@ -22,7 +35,7 @@ PC の操作を使わなくても、合言葉と通話だけで使えます。�
 
 ## Windows の警告について
 
-このアプリは署名していません。そのため、初めて起動するときに「Windows によって PC が保護されました」と出ることがあります。**詳細情報**を押し、**実行**を押すと起動します。
+このアプリは署名していません。そのため、初めて起動するときに「ファイルを開く - セキュリティの警告（Open File - Security Warning）」というダイアログが出て、発行元を確認できませんでした（The publisher could not be verified）と表示されることがあります。**実行**を押すと起動します。
 
 警告を出したくない場合は、下の「ソースからビルド」で自分でビルドしてください。中身は同じです。
 
