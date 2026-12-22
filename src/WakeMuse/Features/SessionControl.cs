@@ -17,8 +17,10 @@ internal sealed class SessionControl(FeatureContext f)
     {
         if (on)
         {
-            if (!f.S.PcOn) await SetPcControlAsync(true);
+            // 先に開く。PC操作の切り替えは途中で画面を描き直すので、
+            // その前に開いておかないと、スイッチが閉じた状態へ戻される
             f.Bridge.SetSessionOpen(true);
+            if (!f.S.PcOn) await SetPcControlAsync(true);
         }
         else
         {

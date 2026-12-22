@@ -55,6 +55,8 @@ public sealed partial class MainWindow : Window, IWindowPort
     // 歯車の位置と大きさは今まで通りページの列から読んで合わせる
     Border? _gearStack;
     Theme.Switch? _sessionSwitch;
+    // 確認中と開閉の途中は、描き直しでスイッチを状態へ戻さない
+    bool _sessionSwitchPending;
     // 歯車のホバーの色。ページの明暗から決める薄い色（SyncPageLookAsync）。
     // 塗りの形は RailHoverBrush が中央にベタ単色の円盤で作る（実物計測）
     Color _railHoverColor = Theme.CPanel2;
@@ -285,12 +287,17 @@ public sealed partial class MainWindow : Window, IWindowPort
         _sessionSwitch = sessionSwitch;
         sessionSwitch.Changed += on =>
         {
+            _sessionSwitchPending = true;
             if (on)
             {
-                if (!SessionConfirm.Show(this)) sessionSwitch.IsOn = false;
-                else _ = _app.SetSessionAsync(true);
+                if (!SessionConfirm.Show(this))
+                {
+                    sessionSwitch.IsOn = false;
+                    _sessionSwitchPending = false;
+                }
+                else _ = FinishSessionSwitchAsync(true);
             }
-            else _ = _app.SetSessionAsync(false);
+            else _ = FinishSessionSwitchAsync(false);
         };
         var stackRows = new Grid { Width = BarLayout.SideHit, Height = 73 };
         stackRows.RowDefinitions.Add(new RowDefinition { Height = new GridLength(29) });
@@ -455,7 +462,7 @@ public sealed partial class MainWindow : Window, IWindowPort
         var micOff = s.CallActive ? s.CallMuted == true : s.Muted;
         _voiceStrip.MicOff = micOff;
         _adminChip.Visibility = s.AdminMode ? Visibility.Visible : Visibility.Collapsed;
-        if (_sessionSwitch is not null && _sessionSwitch.IsOn != s.SessionOpen)
+        if (!_sessionSwitchPending && _sessionSwitch is not null && _sessionSwitch.IsOn != s.SessionOpen)
             _sessionSwitch.IsOn = s.SessionOpen;
         _pcOffMark.Visibility = s.PcOn ? Visibility.Collapsed : Visibility.Visible;
         _stopButton.Visibility = s.JobActive ? Visibility.Visible : Visibility.Collapsed;
@@ -463,6 +470,16 @@ public sealed partial class MainWindow : Window, IWindowPort
         RefreshDictation();   // ミュートと通話で押せない顔に変わる
         LayoutBar();   // パネルの出入りと塗り。位置自体は幅でしか変わらない
         UpdateAura();
+    }
+
+    async Task FinishSessionSwitchAsync(bool on)
+    {
+        try { await _app.SetSessionAsync(on); }
+        finally
+        {
+            _sessionSwitchPending = false;
+            RefreshBar();
+        }
     }
 
     /// <summary>トレイから。オンの時だけ確認を出す決めはメインウィンドウと同じ。</summary>
