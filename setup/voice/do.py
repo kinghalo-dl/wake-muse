@@ -12,6 +12,7 @@
   do.py call.end                  今の通話を終わらせる（判断は叩く側。アプリは推測しない）
   do.py voice.wait もっと待って   言い終わりの判定で無音を待つ長さ（もっと早く送って / ふつう / 今は？ / sync）
   do.py voice.sensitivity もっと敏感に  合言葉の感度（誤爆が多い / ふつう / sync）
+  do.py custom.<名前> ... / custom.list  本人が custom/ に足したプログラムと、その一覧
 
 台帳はこのスクリプトが解決します。呼び側 (Muse) が台帳を読む必要は
 ありません。候補が割れたときだけ status="ambiguous" で候補 (id / label /
@@ -30,7 +31,8 @@ say はそのまま読み上げられる一文の候補です。資格情報は�
 共通: --dry-run (送る中身だけ) --say (一文だけ) --monitor <呼び方>
       --service <名前> --one-off --scene <場面> --timeout <秒>
 """
-import json, os, re, shlex, sys, time, urllib.error, urllib.parse, urllib.request, uuid
+import ast, json, os, re, shlex, subprocess, sys, tempfile, time
+import urllib.error, urllib.parse, urllib.request, uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -39,6 +41,8 @@ import ledger as L
 
 DO_PATH = os.path.join(HERE, "do.py")
 CACHE = os.path.join(HERE, ".cache")
+CUSTOM_DIR = os.path.join(HERE, "custom")
+CUSTOM_TIMEOUT = 25
 URGENT = {"media.stop", "media.pause", "volume.set", "volume.up",
           "volume.down", "volume.mute"}
 STEP_VERBS = {"media.play", "media.stop", "media.pause", "media.resume",
@@ -90,6 +94,14 @@ def parse(argv):
             args.append(a)
             i += 1
     return args, opt
+
+
+def parse_for(verb, argv):
+    """足したプログラムの引数は、こちらの指定と混ぜずにそのまま渡します。"""
+    if not is_custom(verb):
+        return parse(argv)
+    own = {"--dry-run", "--say"}
+    return [a for a in argv if a not in own], {BOOLS[a]: True for a in argv if a in own}
 
 
 def envelope(verb, ok=True, say="", data=None, error=None, degraded=None,
@@ -521,6 +533,10 @@ def plan(led, verb, args, opt, depth=0):
         return "local", ("weather", text or "今日")
     if verb == "context":
         return "local", ("context", None)
+    if verb == "custom.list":
+        return "local", ("custom.list", None)
+    if is_custom(verb):
+        return "local", ("custom", {"verb": verb, "args": args, "opt": opt})
     if verb in ("routine.run", "shortcut.run"):
         return _plan_bundle(led, verb, args, opt, text, depth)
     if verb in LOCAL_VERBS:
@@ -778,13 +794,17 @@ def _plan_bundle(led, verb, args, opt, text, depth):
                       + ' --phrase "<言い方>" --step "<動詞 引数>" で覚えられます'),
                 transport="local")
         steps = found[0].get("steps") or []
+    return _plan_steps(led, steps, opt, routine_defaults, depth)
+
+
+def _plan_steps(led, steps, opt, routine_defaults=None, depth=0):
     pc, local = [], []
     for st in steps:
         # 優先順位: 呼び出しの明示指定 > 手順の指定 > ルーチン > 場面 > 既定値
         step_opt = {**(st.get("options") or {}),
                     **{k: opt[k] for k in ("monitor", "service", "where", "scene",
-                                           "dry_run", "no_resolve") if opt.get(k)},
-                    "_overrides": list(opt.get("_overrides") or []) + [routine_defaults]}
+                                           "dry_run", "no_resolve", "_in_custom") if opt.get(k)},
+                    "_overrides": list(opt.get("_overrides") or []) + [routine_defaults or {}]}
         kind, body = plan(led, st["verb"], [str(x) for x in st.get("args") or []],
                           step_opt, depth + 1)
         if kind == "error":
@@ -872,10 +892,10 @@ def _steps_from(opt):
     out = []
     for raw in opt.get("steps") or []:
         parts = shlex.split(raw)
-        if not parts or parts[0] not in STEP_VERBS:
+        if not parts or not (parts[0] in STEP_VERBS or is_custom(parts[0])):
             raise ValueError(f"--step の動詞が使えません: {raw}"
-                             f"（使えるのは {sorted(STEP_VERBS)}）")
-        a, o = parse(parts[1:])
+                             f"（使えるのは {sorted(STEP_VERBS)} と custom.<名前>）")
+        a, o = parse_for(parts[0], parts[1:])
         out.append({"verb": parts[0], "args": a,
                     "options": {k: v for k, v in o.items() if k != "dry_run"}})
     return out
@@ -911,6 +931,10 @@ def do_local(led, name, payload, path):
         return weather(led, payload), False
     if name == "context":
         return read_context(), False
+    if name == "custom.list":
+        return custom_list(), False
+    if name == "custom":
+        return run_custom(led, payload["verb"], payload["args"], payload["opt"], path), False
     args, opt, verb = payload["args"], payload["opt"], name
     try:
         if verb == "default.set":
@@ -1050,6 +1074,99 @@ def _save_app(led, args, opt):
                     transport="local",
                     data={"id": args[0], "entry": led["apps"][args[0]],
                           "rerun": call_line("app.open", [args[0]])}), True
+
+
+# ------------------------------------------------- 本人が足したプログラム
+# custom/<名前>.py を custom.<名前> という動詞として呼びます。do.py を
+# 書き換えずに足せるので、配布物を更新しても消えません。書き方は
+# custom/README.md です。PC を動かしたいときは、プログラムが steps で
+# 既存の動詞を返し、送るのはこちらがやります。
+def is_custom(verb):
+    return verb.startswith("custom.") and verb != "custom.list"
+
+
+def custom_path(verb):
+    name = verb[len("custom."):]
+    if not re.fullmatch(r"\w[\w-]*", name) or name.startswith("_"):
+        return None
+    p = os.path.join(CUSTOM_DIR, name + ".py")
+    return p if os.path.isfile(p) else None
+
+
+def custom_list():
+    items = []
+    for f in sorted(os.listdir(CUSTOM_DIR)) if os.path.isdir(CUSTOM_DIR) else []:
+        verb = "custom." + f[:-3]
+        if not f.endswith(".py") or not is_custom(verb) or not custom_path(verb):
+            continue
+        try:
+            with open(os.path.join(CUSTOM_DIR, f), encoding="utf-8") as src:
+                doc = ast.get_docstring(ast.parse(src.read())) or ""
+        except (OSError, SyntaxError, ValueError) as e:
+            doc = f"読めません: {type(e).__name__}"
+        items.append({"verb": verb, "about": doc.strip()})
+    return envelope("custom.list", transport="local", data={"custom": items},
+                    say=(f"足してあるのは{len(items)}件です。" if items
+                         else "足したものはまだありません。"))
+
+
+def run_custom(led, verb, args, opt, path):
+    script = custom_path(verb)
+    if not script:
+        return fail(verb, "not_found", f"custom に {verb[len('custom.'):]}.py がありません",
+                    say="その機能はまだ足されていません。",
+                    hint=call_line("custom.list") + " で一覧が出ます", transport="local")
+    if opt.get("_in_custom"):
+        return fail(verb, "bad_args", "custom の steps から custom は呼べません",
+                    transport="local")
+    if opt.get("dry_run"):
+        return envelope(verb, say="プログラムは動かしていません。", transport="dry-run",
+                        data={"script": script, "args": args})
+    # 出力はパイプでなくファイルで受けます。裏で待ち続ける子を起こす
+    # プログラム（アラームなど）が、出力を掴んだまま残っても固まりません
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        try:
+            code = subprocess.run(
+                [sys.executable, script, *args], cwd=CUSTOM_DIR, stdin=subprocess.DEVNULL,
+                stdout=out, stderr=err, timeout=CUSTOM_TIMEOUT,
+                env={**os.environ, "PYTHONIOENCODING": "utf-8",
+                     "WAKE_MUSE_DO": DO_PATH}).returncode
+        except subprocess.TimeoutExpired:
+            return fail(verb, "timeout", f"{CUSTOM_TIMEOUT}秒で終わらなかったので止めました",
+                        say="時間がかかりすぎたので止めました。", transport="local")
+        out.seek(0)
+        err.seek(0)
+        text = out.read().decode("utf-8", "replace").strip()
+        errors = err.read().decode("utf-8", "replace").strip()
+    if code != 0:
+        return fail(verb, "app_error", errors[-500:] or f"終了コード {code}",
+                    say="足したプログラムが失敗しました。", transport="local")
+    try:
+        got = json.loads(text)
+    except ValueError:
+        got = None
+    if not isinstance(got, dict):
+        got = {"say": text}          # ただの文字なら、そのまま返事にします
+    say, data = str(got.get("say") or ""), got.get("data") or {}
+    if got.get("ok") is False:
+        return fail(verb, "custom_failed", say or "できませんでした", transport="local",
+                    data={"custom": data})
+    if not got.get("steps"):
+        return envelope(verb, say=say or "できました。", transport="local",
+                        data={"custom": data})
+    try:
+        steps = _steps_from({"steps": got["steps"]})
+    except (ValueError, TypeError, AttributeError) as e:
+        return fail(verb, "bad_args", str(e), say="足したプログラムの返し方が正しくありません。",
+                    transport="local")
+    kind, body = _plan_steps(led, steps, {**opt, "_in_custom": True})
+    result = _execute(led, verb, kind, body, opt, path)
+    result["data"]["custom"] = data
+    # 全部通った回だけプログラムの返事を使い、転んだ回は転んだ理由を残します
+    if result.get("ok") and say and not result.get("degraded") \
+            and all(s.get("ok", True) for s in result["data"].get("steps") or []):
+        result["say"] = say
+    return result
 
 
 # --------------------------------------------------------------------- 送信
@@ -1726,6 +1843,11 @@ def run(verb, args, opt):
     if verb == "voice.sensitivity":
         return voice_sensitivity(led, args, opt, path)
     kind, body = plan(led, verb, args, opt)
+    return _execute(led, verb, kind, body, opt, path)
+
+
+def _execute(led, verb, kind, body, opt, path):
+    """plan が決めた分を実行します。"""
     if kind == "error":
         return body
     if kind == "local":
@@ -1742,7 +1864,8 @@ def run(verb, args, opt):
             if changed:
                 L.save(led, path)
             results.append(r)
-        return results[-1] if results else fail(verb, "bad_args", "手順が空です")
+        bad = next((r for r in results if not r.get("ok")), None)
+        return bad or (results[-1] if results else fail(verb, "bad_args", "手順が空です"))
     got = send(verb, steps, opt)
     if "_results" not in got:
         return got
@@ -1752,6 +1875,8 @@ def run(verb, args, opt):
         if changed:
             L.save(led, path)
         result["data"].setdefault("local", []).append(local)
+        if not local.get("ok"):
+            result["degraded"].append(f"{local['verb']}: 手元の分が通りませんでした")
         result["say"] = result["say"].rstrip("。") + "。" + local["say"]
     return result
 
@@ -1761,7 +1886,7 @@ def main(argv):
         print(__doc__)
         return 0
     verb = argv[0]
-    args, opt = parse(argv[1:])
+    args, opt = parse_for(verb, argv[1:])
     try:
         result = run(verb, args, opt)
     except Exception as e:      # 声の命令でスタックトレースを読み上げさせません

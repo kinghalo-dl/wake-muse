@@ -2,4 +2,6 @@
 ledger.json
 memos.jsonl
 .cache/
+custom/*
+!custom/README.md
 __pycache__/
