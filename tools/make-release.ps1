@@ -28,7 +28,7 @@ foreach ($d in 'cs', 'de', 'es', 'fr', 'it', 'ja', 'ko', 'pl', 'pt-BR', 'ru', 't
 
 Copy-Item README.md, LICENSE, THIRD_PARTY_NOTICES.md $stage
 New-Item -ItemType Directory (Join-Path $stage 'docs') | Out-Null
-Copy-Item docs\spec.md, docs\setup-for-muse.md, docs\verb-interface.md (Join-Path $stage 'docs')
+Copy-Item docs\spec.md, docs\setup-for-muse.md, docs\verb-interface.md, docs\emergency-route-spec.md (Join-Path $stage 'docs')
 Copy-Item setup (Join-Path $stage 'setup') -Recurse
 Get-ChildItem (Join-Path $stage 'setup') -Recurse -Directory -Filter __pycache__ | Remove-Item -Recurse -Force
 

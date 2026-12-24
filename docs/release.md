@@ -29,7 +29,7 @@
 - `wake-muse.exe` と、その動きに要るファイル一式（.NET の実行環境を含む）
 - `wake-muse-boot.exe`（自己更新の起動役）
 - `README.md`、`LICENSE`、`THIRD_PARTY_NOTICES.md`
-- `docs\spec.md`、`docs\setup-for-muse.md`、`docs\verb-interface.md`
+- `docs\spec.md`、`docs\setup-for-muse.md`、`docs\verb-interface.md`、`docs\emergency-route-spec.md`
 - `setup\`（中継と音声命令の用意に使う物）
 
 合言葉のモデルは入っていません。初回の起動で取ります。
