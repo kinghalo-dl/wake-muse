@@ -43,9 +43,16 @@ public sealed class RailSyncGate
     /// <param name="listLost">今出している一覧の線が、今回は読めなかった。</param>
     /// <param name="width">ページの幅。</param>
     /// <param name="sinceSettledMs">ページが描けてからの時間。</param>
-    public bool Judge(bool railFound, bool listLost, double width, long sinceSettledMs)
+    /// <param name="confirmed">
+    /// ページ側の見張りが既に変化を知らせていて、この探索が2つ目の
+    /// 読みとして一致した回。一覧の喪失は、数え直しを待つと帯の
+    /// 切り替えがページの閉じから遅れて段になって見えた
+    /// （2026-12-24 作者）。読みが2つ揃うことが、回数の代わり。
+    /// </param>
+    public bool Judge(bool railFound, bool listLost, double width, long sinceSettledMs,
+        bool confirmed = false)
     {
-        if (railFound && !listLost)
+        if (railFound && (!listLost || confirmed))
         {
             _due = false; _misses = 0; _retries = 0; _width = width;
             return true;

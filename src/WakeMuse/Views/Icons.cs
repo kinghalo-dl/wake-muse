@@ -61,6 +61,21 @@ internal sealed class AuraIcon : Canvas
                 Add(new Polygon { Points = pts, StrokeLineJoin = PenLineJoin.Round });
                 break;
             }
+            case "reload":
+            {
+                // Lucide rotate-cw（ISC）の幾何そのまま。円弧の続きと
+                // 矢印の角で、回して読み直す形にする
+                Add(new Path
+                {
+                    Data = Geometry.Parse(
+                        $"M {c + 9},{c} A 9,9 0 1 1 {c},{c - 9} "
+                        + $"C {c + 2.52},{c - 9} {c + 4.93},{c - 8} {c + 6.74},{c - 6.26} "
+                        + $"L {c + 9},{c - 4}"),
+                });
+                Add(new Polyline { Points = new PointCollection
+                    { new(c + 9, c - 9), new(c + 9, c - 4), new(c + 4, c - 4) } });
+                break;
+            }
             case "mic":
                 Mic(c);
                 break;

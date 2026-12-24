@@ -563,16 +563,54 @@ test('止まっているvideoよりcanvasを先に選ぶ', () => {
 });
 test('終了ボタンが特定できない間は公式カードのまま、特定できたら進む', () => {
   const x = 250, y = 400;
-  const f = mediaCard([fullVideo(x, y)], { plainButtons: true });
+  // 映像が流れていない回は今までどおりカードで待つ
+  const f = mediaCard([fullVideo(x, y, { paused: true })], { plainButtons: true });
   const p = makePage(f.card);
   const r = p.run('apply', { now: 0 });
   console.log('      diag: ' + r.diag);
   has(r.diag, 'mode=card'); has(r.diag, 'reason=no-end'); has(r.diag, 'end=none');
+  has(r.endSearch, 'why=below-min'); has(r.endSearch, 'n=');
   hasnt(p.style(), 'data-wake-hidden', '自分で押せない操作系を隠した');
   f.end.setAttribute('aria-label', 'End call');
   const s = p.run('apply', { now: 700 });
   has(s.diag, 'mode=avatar'); has(s.diag, 'end=ok');
+  has(s.endSearch, 'why=matched');
   p.run('end'); eq(f.end.clicks, 1);
+});
+test('映像が流れていれば終了ボタンの特定を待たずにアバター表示へ進む', () => {
+  const x = 250, y = 400;
+  const f = mediaCard([fullVideo(x, y)], { plainButtons: true });
+  const p = makePage(f.card);
+  const r = p.run('apply', { now: 0 });
+  console.log('      diag: ' + r.diag);
+  has(r.diag, 'mode=avatar'); has(r.diag, 'end=none'); has(r.diag, 'no-end-avatar');
+  // 特定できた後は印が消えて通常のアバター表示になる
+  f.end.setAttribute('aria-label', 'End call');
+  const s = p.run('apply', { now: 700 });
+  has(s.diag, 'mode=avatar'); has(s.diag, 'end=ok');
+  hasnt(s.diag, 'no-end-avatar');
+  p.run('end'); eq(f.end.clicks, 1);
+});
+test('特定できないまま猶予を過ぎたら公式カードへ戻して固定する', () => {
+  const x = 250, y = 400;
+  const f = mediaCard([fullVideo(x, y)], { plainButtons: true });
+  const p = makePage(f.card);
+  has(p.run('apply', { now: 0 }).diag, 'mode=avatar');
+  has(p.run('apply', { now: 2900 }).diag, 'mode=avatar');
+  const r = p.run('apply', { now: 3100 });
+  console.log('      diag: ' + r.diag);
+  has(r.diag, 'mode=card'); has(r.diag, 'reason=no-end');
+  // 固定した後は映像が流れていても戻らない
+  has(p.run('apply', { now: 4000 }).diag, 'mode=card');
+});
+test('終了ボタン探索の記録は候補が無い回と一致した回を分ける', () => {
+  const f = videoCard();
+  const p = makePage(f.card);
+  const first = p.run('apply');
+  has(first.endSearch, 'why=matched'); has(first.diag, 'end=ok');
+  f.speaker.remove(); f.mute.remove(); f.end.remove();
+  const none = p.run('apply', { now: 700 });
+  has(none.endSearch, 'n=0'); has(none.endSearch, 'why=no-cands');
 });
 
 console.log('右チャットの電話ボタンと題名');
@@ -747,22 +785,33 @@ test('旧版の定義キャッシュ（新しい鍵が無い）でも題名が�
 
 
 console.log('覆いの下での確定（2026-12-22 一瞬の公式画面）');
+test('不変条件: アバター形は終了ボタンの特定と presentedOk を含む', () => {
+  const f = videoCard(); const p = makePage(f.card);
+  const r = p.run('apply');
+  eq(r.presented, 'avatar');
+  eq(r.presentedOk, true);
+  has(r.diag, 'end=ok');
+  has(r.diag, 'mode=avatar');
+});
 test('アバターの形は、操作系が見えていないことまで確かめてから返す', () => {
   const f = videoCard(); const p = makePage(f.card);
   const r = p.run('apply');
   eq(r.presented, 'avatar', '形');
   eq(r.presentedOk, true, '形の確認が通っていない: ' + r.diag);
 });
-test('終了ボタンが特定できない間は card のままで、覆いを外す根拠にならない', () => {
+test('映像が流れていれば、終了ボタンが特定できない間もアバターの形が覆いを外す根拠になる', () => {
   const x = 250, y = 400;
   const f = mediaCard([fullVideo(x, y)], { plainButtons: true });
   const p = makePage(f.card);
   const r = p.run('apply', { now: 0 });
-  // 窓側は presented=card の間は覆いを残し、猶予を過ぎたらカードで確定する
-  eq(r.presented, 'card', '形');
+  // 2026-12-23 の仕様変更。接続の証拠は終了ボタンの特定から
+  // 「映像が流れていること」へ移した。形の確認（操作系が見えて
+  // いないこと）は今までどおり presentedOk が見る
+  eq(r.presented, 'avatar', '形');
+  eq(r.presentedOk, true, '形の確認が通っていない: ' + r.diag);
   f.end.setAttribute('aria-label', 'End call');
   const s = p.run('apply', { now: 150 });
-  eq(s.presented, 'avatar', '特定できたらアバターへ進む');
+  eq(s.presented, 'avatar', '特定できてもアバターのまま');
   eq(s.presentedOk, true, '進んだ姿の確認');
 });
 test('覆いの猶予を過ぎたら、印を全部外してカード表示で確定する', () => {

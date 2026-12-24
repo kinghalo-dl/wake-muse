@@ -75,6 +75,9 @@ public sealed class AppHub
         _f.Standby.HoldUntilLeftSettled();
     }
 
+    /// <summary>タイトル帯のボタンからの手動の読み直し。左だけ。</summary>
+    public void ReloadChatPage() => _f.Chat.ReloadPage();
+
     /// <summary>ログ用の短い名前。チャットのIDそのものは出さない。</summary>
     public string PageLabel(string? url) => _f.Parking.PageLabel(url);
     public Task<(bool Composer, bool Painted)?> ProbeChatPageAsync() => _f.Parking.ProbeAsync();
@@ -167,7 +170,11 @@ internal sealed class FeatureContext
     public MicTarget Mic { get; }
     public Dictation Dictation { get; }
     public MuteControl Mute { get; }
-    public CallPage CallPage { get; }
+    public CallPage PrimaryPage { get; }
+    public CallPage MirrorPage { get; }
+    /// <summary>今の通話が使っている面。待機中は主の面を指す。</summary>
+    public CallPage CallPage { get; private set; }
+    public void SetActiveCallPage(CallPage page) => CallPage = page;
     public Standby Standby { get; }
     public ChatParking Parking { get; }
     public CallSession Call { get; }
@@ -196,7 +203,9 @@ internal sealed class FeatureContext
         Mic = new MicTarget(this);
         Dictation = new Dictation(this);
         Mute = new MuteControl(this);
-        CallPage = new CallPage(this);
+        PrimaryPage = new CallPage(this);
+        MirrorPage = new CallPage(this, mirror: true);
+        CallPage = PrimaryPage;
         Standby = new Standby(this);
         Parking = new ChatParking(this);
         Call = new CallSession(this);

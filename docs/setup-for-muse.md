@@ -82,11 +82,14 @@ openssl rsa -in ~/.wake-muse/setup.pem -noout -modulus | cut -d= -f2 | xxd -r -p
 
 ### 2-2. 貼る文を完成させて渡す（あなた）
 
-下の文の2か所を置き換えます。`__PUBLIC_KEY__` は 2-1 の出力、`__COLLECTIONS__` は次の出力（同梱の [`setup/pocketbase-collections.json`](../setup/pocketbase-collections.json) を縮めたもの）です。このファイルが手元に無ければ、利用者に wake-muse の `setup` フォルダから送ってもらってください。
+下の文の3か所を置き換えます。`__PUBLIC_KEY__` は 2-1 の出力、`__COLLECTIONS__` と `__HOOKS__` は次の2つの出力です。同梱の [`setup/pocketbase-collections.json`](../setup/pocketbase-collections.json) と [`setup/pocketbase/pb_hooks/retention.pb.js`](../setup/pocketbase/pb_hooks/retention.pb.js)（下の「履歴の保持」）を縮めたものです。これらのファイルが手元に無ければ、利用者に wake-muse の `setup` フォルダから送ってもらってください。
 
 ```bash
 gzip -9nc setup/pocketbase-collections.json | base64 -w0
+gzip -9nc setup/pocketbase/pb_hooks/retention.pb.js | base64 -w0
 ```
+
+文は PocketBase の最新版を取ってきます。動作は 0.40.6 で確かめています。
 
 **ほかは変えないでください。** そのうえで、次の順に頼みます。
 
@@ -101,6 +104,7 @@ gzip -9nc setup/pocketbase-collections.json | base64 -w0
 & {
   $PublicKey = '__PUBLIC_KEY__'
   $Collections = '__COLLECTIONS__'
+  $Hooks = '__HOOKS__'
   $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
   [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
   Add-Type -AssemblyName System.Security
@@ -126,6 +130,10 @@ gzip -9nc setup/pocketbase-collections.json | base64 -w0
     }
     Invoke-RestMethod @p
   }
+  function Unzip($text) {
+    $gz = New-Object IO.Compression.GZipStream((New-Object IO.MemoryStream(,[Convert]::FromBase64String($text))), [IO.Compression.CompressionMode]::Decompress)
+    (New-Object IO.StreamReader($gz, $utf8)).ReadToEnd()
+  }
   function MustFail($what, [scriptblock]$try) {
     try { $null = & $try } catch { if ($_.Exception.Response) { return }; throw }
     throw "アクセス制限を確認できませんでした: $what"
@@ -133,12 +141,12 @@ gzip -9nc setup/pocketbase-collections.json | base64 -w0
 
   try {
     # 前提の確認。ここまでは何も変えない
-    if ($PublicKey -like '__*' -or $Collections -like '__*') { throw '文が完成していません。Muse に文を作り直してもらってください' }
+    if ($PublicKey -like '__*' -or $Collections -like '__*' -or $Hooks -like '__*') { throw '文が完成していません。Muse に文を作り直してもらってください' }
     if (Get-Process wake-muse -ErrorAction SilentlyContinue) { throw 'wake-muse が動いています。タスクトレイのアイコンを右クリックして「終了」を押してから、もう一度貼ってください' }
     if (-not (Test-Path $settingsFile)) { throw 'wake-muse の設定が見つかりません。一度 wake-muse を起動してから終了し、もう一度貼ってください' }
     $settings = [IO.File]::ReadAllText($settingsFile) | ConvertFrom-Json
-    $gz = New-Object IO.Compression.GZipStream((New-Object IO.MemoryStream(,[Convert]::FromBase64String($Collections))), [IO.Compression.CompressionMode]::Decompress)
-    $schema = (New-Object IO.StreamReader($gz, $utf8)).ReadToEnd()
+    $schema = Unzip $Collections
+    $retention = Unzip $Hooks
     if ($settings.BridgeUrl) { throw 'wake-muse には中継の設定が既にあります。上書きしないように止めました' }
     if (Test-Path $dir) { throw "$dir が既にあります。上書きしないように止めました" }
     $drives = [IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady }
@@ -173,10 +181,15 @@ gzip -9nc setup/pocketbase-collections.json | base64 -w0
     $null = & $exe superuser create $admin.identity $admin.password --dir $data
     if ($LASTEXITCODE -ne 0) { throw 'PocketBase の管理用アカウントを作れませんでした' }
     [IO.File]::WriteAllText("$dir\admin-password.dpapi", (Protect $admin.password))
+    New-Item -ItemType Directory "$dir\pb_hooks" | Out-Null
+    [IO.File]::WriteAllText("$dir\pb_hooks\retention.pb.js", $retention, $utf8)
+    [IO.File]::WriteAllText("$dir\pb_hooks\retention.json", "{`n  `"enabled`": false,`n  `"record_days`": 90,`n  `"attachment_days`": 7`n}`n", $utf8)
     $proc = Start-Process $exe "serve --http=127.0.0.1:$port --dir `"$data`"" -WindowStyle Hidden -PassThru
     foreach ($i in 1..40) { try { $null = Api GET '/api/health'; break } catch { if ($i -eq 40) { throw 'PocketBase が起動しませんでした' }; Start-Sleep -Milliseconds 500 } }
     $root = (Api POST '/api/collections/_superusers/auth-with-password' $admin).token
     $null = Api PUT '/api/collections/import' ('{"collections":' + $schema + ',"deleteMissing":false}') $root
+    # 最初からある users は誰でも登録できる。使わないので閉じる
+    $null = Api PATCH '/api/collections/users' '{"createRule":null}' $root
     foreach ($u in @(@($app, 'app'), @($muse, 'muse'))) {
       $null = Api POST '/api/collections/muse_users/records' @{ email = $u[0].identity; password = $u[0].password; passwordConfirm = $u[0].password; role = $u[1]; verified = $true } $root
     }
@@ -192,6 +205,7 @@ gzip -9nc setup/pocketbase-collections.json | base64 -w0
     }
     MustFail '利用者の一覧' { Api GET '/api/collections/muse_users/records' }
     MustFail '利用者の追加' { Api POST '/api/collections/muse_users/records' @{ email = 'x@wake-muse.invalid'; password = 'x1234567890'; passwordConfirm = 'x1234567890'; role = 'muse' } }
+    MustFail '誰でもできる登録' { Api POST '/api/collections/users/records' @{ email = 'y@wake-muse.invalid'; password = 'y1234567890'; passwordConfirm = 'y1234567890' } }
     MustFail '認証なしの指示' { Api POST $cmds $pending }
     MustFail 'アプリ側からの指示' { Api POST $cmds $pending $appToken }
     MustFail 'Muse 側での結果の書き換え' { Api PATCH "$cmds/$($test.id)" @{ status = 'done' } $museToken }
@@ -415,7 +429,7 @@ tailscale funnel --yes --https=443 --set-path=/api off
 | コレクション | 種別 | フィールド |
 |---|---|---|
 | `muse_users` | auth | `name`（text）、`role`（select: muse/app、必須）。パスワード認証、identity は email |
-| `muse_commands` | base | `kind`（select: shell/capture/input/uia/file/**verb**）、`status`（select: pending/running/done/error/blocked/denied/expired）、`command`、`payload`、`cwd`、`purpose`（いずれも text）、`elevate`（bool）、`stdout`、`stderr`（text）、`exit_code`（number, int）、`attachment`（file, 1つ, protected）、`created`／`updated`（autodate） |
+| `muse_commands` | base | `kind`（select: shell/capture/input/uia/file/**verb**）、`status`（select。終わっていないのは pending/queued/running の3つ。全部の値は同梱の JSON）、`command`、`payload`、`cwd`、`purpose`（いずれも text）、`elevate`（bool）、`stdout`、`stderr`（text）、`exit_code`（number, int）、`attachment`（file, 1つ, protected）、`created`／`updated`（autodate） |
 | `muse_session` | base | `heartbeat_at`（date）、`app_version`、`fg_title`（text）、`permission_level`（number, int）、**`context_json`（text）、`context_at`（date）、`context_line`（text）**、`pc_control`、`admin_mode`（bool）、`created`／`updated` |
 
 `kind` の `verb` と、`muse_session` の `context_json` / `context_at` / `context_line` は最初から入れてください。音声命令（手順5）が使うもので、後から足すと、足すまでの間「止めて」の解釈に要る状態が届きません。同梱の JSON には入っています。手で作る場合の落とし穴が1つあります。**PocketBase の text の最大長を0にすると、無制限ではなく5,000文字になります。** `payload` は手順を束ねると簡単に超え、`context_json` も題名が長いと超えます。同梱の JSON は `command` / `payload` / `stdout` / `stderr` を100,000、`context_json` を20,000、`context_line` を1,000と明示してあります。
@@ -443,6 +457,14 @@ update    : @request.auth.role = "app"
 - スーパーユーザーの認証エンドポイント（`/api/collections/_superusers/auth-with-password`）は `/api` の中なので、Funnel越しにも見えます。管理画面を出さないだけでは足りず、スーパーユーザーのパスワードの強さとレート制限が最後の砦です。使い回さないでください。
 - スーパーユーザーのIP制限は、この構成では意味がありません。Funnel越しの接続も 127.0.0.1 から来るためです。付けたつもりで安心しないでください。
 
+### 履歴の保持
+
+中継には、命令と結果の文字、画面キャプチャなどの添付が残ります。手順2の文が置く `%LOCALAPPDATA%\wake-muse-relay\pb_hooks\retention.json` の日数で、終わった分だけを古い順に消します。既定は文字が90日、添付が7日です。
+
+- 最初は `"enabled": false` で、何も消しません。10分ごとに対象の件数を `pocketbase.log` へ `retention:` の行で出すだけです。対象が無ければ何も出ません。
+- 件数を利用者に見せて、了解を得てから `true` にします。日数と有無の変更は、次の回から効きます。
+- 消した記録は戻せません。
+
 ### 閉じ具合の確認（公開の前と後の両方で）
 
 ルールで弾かれたとき、PocketBaseは403とは限りません。listは200で空、createは400、対象が無い扱いのupdateやファイルは404、ロックされたコレクションは403になります。**ステータスコードではなく、中身が取れていないことを確かめてください。**
@@ -454,6 +476,7 @@ update    : @request.auth.role = "app"
 - `GET /api/collections/muse_users/records` — 403
 - `POST /api/collections/muse_commands/records`（pendingのcapture） — 400で作れないこと
 - `POST /api/collections/muse_users/records`（role=museのアカウント） — 403で作れないこと
+- `POST /api/collections/users/records`（適当なメールとパスワード） — 403で作れないこと
 - `GET /api/files/muse_commands/<id>/<ファイル>` — 404
 - `GET /_/` — Funnel越しでは404（管理画面そのものが出ていません）
 
@@ -482,7 +505,7 @@ update    : @request.auth.role = "app"
 - **ハートビートが無い** — アプリが起動していないか、設定のURL・資格情報が違います。URLが `http://127.0.0.1:<port>` で、資格情報が `role=app` の方か確かめてください。
 - **401／403／400** — `muse_users` の資格情報、`role`、APIルールを確認します。スーパーユーザーでは認証できません。コマンドの作成が400なら、appの資格情報を使っているか、`status` が pending ではありません。
 - **添付ファイルが404** — protected なファイルに Authorization ヘッダだけで取りに行っています。`POST /api/files/token` のトークンを `?token=` で渡してください。
-- **コマンドが pending のまま** — アプリが止まっているか、PC操作のトグルがオフか、長い作業の後ろに並んでいます。動詞は別のレーンなので、動詞まで止まっているならアプリ側を見てください。詰まったときは本道に積み増さず、非常用の状態確認から進めます。
+- **コマンドが pending のまま** — アプリが止まっているか、PC操作のトグルがオフか、長い作業の後ろに並んでいます。動詞は別のレーンなので、動詞まで止まっているならアプリ側を見てください。詰まったときは本道に積み増さず、非常用の状態確認から進めます。呼び方と定型手順は [非常用経路と緊急停止](emergency-route-spec.md) の「4. 使い方」です。
 - **作業場所が未決定** — アプリは止めてくれません。台帳の `work_scope` が空なら、作業を始める前に利用者に1つ聞いてください。
 - **blocked** — 管理者モードの外で昇格を頼んだか、理由が `scope_denied:` なら「触ってよい範囲」の外です。後者は理由に今許可されている範囲まで入っているので、それを利用者に伝えて止まってください。設定を書き換えたり、別の経路で回り込んだりしないでください。
 - **通話ボタンが見つからない** — muse.ai の画面が変わった可能性があります。ログの定義の版を確認し、`definitions/ui-definitions.json` の更新で直せるか見てください。アプリの更新は要らないはずです。

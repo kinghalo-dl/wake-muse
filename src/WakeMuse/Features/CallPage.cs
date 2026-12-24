@@ -11,10 +11,11 @@ namespace WakeMuse.Features;
 /// ものだ。覆いは遷移先の文書へ掛け直すので、503 の白いページも
 /// 待機中のチャットも見えない。
 /// </summary>
-internal sealed class CallPage(FeatureContext f)
+internal sealed class CallPage(FeatureContext f, bool mirror = false)
 {
     CoreWebView2? _core;
     public CoreWebView2? Core => _core;
+    public bool Mirror => mirror;
 
     // 遷移の途中の覆いと失敗の合図。muse.ai への直接遷移は数秒後に
     // 503 の白いページを返す回があり（2026-12-22 実機ログで8秒後）、
@@ -39,7 +40,7 @@ internal sealed class CallPage(FeatureContext f)
         if (_core is not null) return true;
         try
         {
-            if (await f.Window.CreateCallPageAsync() is not { } core) return false;
+            if (await f.Window.CreateCallPageAsync(mirror) is not { } core) return false;
             PageSetup.Apply(core);
             ulong browserNav = 0;
             core.NavigationStarting += (_, e) => { if (e.Cancel) browserNav = e.NavigationId; };
@@ -51,11 +52,11 @@ internal sealed class CallPage(FeatureContext f)
             {
                 if (e.NavigationId == browserNav) return;   // ブラウザへ渡して止めた分
                 if (!e.IsSuccess && _navUrl.Length > 0) NavFailed = true;
-                f.Standby.OnCallNavigationCompleted(e.IsSuccess, e.WebErrorStatus.ToString(),
+                f.Standby.OnCallNavigationCompleted(this, e.IsSuccess, e.WebErrorStatus.ToString(),
                     e.HttpStatusCode);
             };
             _core = core;
-            Log.Write("call webview ready (shared environment)");
+            Log.Write(mirror ? "call webview ready (mirror)" : "call webview ready (shared environment)");
             return true;
         }
         catch (Exception ex)

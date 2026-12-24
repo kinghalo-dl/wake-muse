@@ -354,12 +354,11 @@ public sealed partial class SettingsWindow : Window
         // オンにする時だけ確認ダイアログを出す
         var sessionState = Theme.Label("", 12, muted: true);
         Theme.Switch? sessionSwitchRef = null;
-        var sessionPending = false;
         void RefreshSession()
         {
             var open = _app.State.SessionOpen;
             sessionState.Text = open ? "開いています" : "閉じています";
-            if (!sessionPending && sessionSwitchRef is not null && sessionSwitchRef.IsOn != open)
+            if (sessionSwitchRef is not null && sessionSwitchRef.IsOn != open)
                 sessionSwitchRef.IsOn = open;
             RefreshAdmin();
         }
@@ -367,21 +366,13 @@ public sealed partial class SettingsWindow : Window
         sessionSwitchRef = sessionSwitch;
         sessionSwitch.Changed += async on =>
         {
-            sessionPending = true;
-            try
+            if (on)
             {
-                if (on)
-                {
-                    if (!SessionConfirm.Show(this)) sessionSwitch.IsOn = false;
-                    else await _app.SetSessionAsync(true);
-                }
-                else await _app.SetSessionAsync(false);
+                if (!SessionConfirm.Show(this)) sessionSwitch.IsOn = false;
+                else await _app.SetSessionAsync(true);
             }
-            finally
-            {
-                sessionPending = false;
-                RefreshSession();
-            }
+            else await _app.SetSessionAsync(false);
+            RefreshSession();
         };
         void OnAppChanged(AppPart part) { if (part == AppPart.All) RefreshSession(); }
         _app.Changed += OnAppChanged;

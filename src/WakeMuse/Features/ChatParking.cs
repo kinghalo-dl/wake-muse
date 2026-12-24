@@ -210,6 +210,25 @@ internal sealed class ChatParking(FeatureContext f)
     }
 
     /// <summary>
+    /// 通話が終わったときの左の始末。通話のために通話用へ移っていた左は、
+    /// 終わったら元のページへ戻す。窓が隠れている回は戻さない（次の
+    /// チャットを見る呼び出しが戻す）。
+    /// </summary>
+    public void ReturnAfterCall()
+    {
+        switch (CallInvariants.ParkAfterCallDecision(Park.ToString(), f.Window.Hidden))
+        {
+            case CallInvariants.ParkAfterCall.Return:
+                _ = ReturnLeftAsync("after-call");
+                break;
+            case CallInvariants.ParkAfterCall.ClearOnly:
+                Park = LeftPark.None;
+                _leftReturnUrl = ""; _leftDraft = "";
+                break;
+        }
+    }
+
+    /// <summary>
     /// チャットを見るつもりの呼び出し。戻し始めてから出す。覆いが
     /// 掛かったままなので、出た瞬間に見えるのは覆いか、履歴で戻れた
     /// 元のチャットのどちらかだ。戻りの完了は待たない。窓が出るまでの

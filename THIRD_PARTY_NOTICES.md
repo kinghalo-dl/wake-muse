@@ -10,6 +10,7 @@
 | .NET 8 / WPF | ランタイム | MIT |
 | Lucide `panel-right`（幾何のみ、`Icons.cs`） | チャットパネルのアイコン | ISC |
 | Lucide `phone`（幾何のみ、`Icons.cs`） | 通話ボタンの受話器。通話中は135度回して置く形にする | ISC |
+| Lucide `rotate-cw`（幾何のみ、`Icons.cs`） | ページ再読み込みのアイコン | ISC |
 
 Apache-2.0 の全文は https://www.apache.org/licenses/LICENSE-2.0 です。Vosk のネイティブDLLに同梱される MinGW ランタイム（`libgcc_s_seh-1.dll`、`libstdc++-6.dll`、`libwinpthread-1.dll`）は、それぞれの配布条件に従います。
 

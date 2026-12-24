@@ -33,6 +33,19 @@ internal sealed class AuraFrame
         Orientation = Orientation.Horizontal, IsHitTestVisible = false,
         VerticalAlignment = VerticalAlignment.Center,
     };
+    /// <summary>
+    /// 題名の帯の右側、窓ボタンの左に置く操作の置き場（設定の歯車と
+    /// トグル類）。下部バーを廃止した分、設定とトグルはここへ寄せた
+    /// （2026-12-24 作者）。Marks と違いこちらは押せる。帯のドラッグは
+    /// ボタンの側で止める（WindowButton と同じ作法）。設定の窓では
+    /// 空のままなので何も出ない。
+    /// </summary>
+    public StackPanel Controls { get; } = new()
+    {
+        Orientation = Orientation.Horizontal,
+        VerticalAlignment = VerticalAlignment.Center,
+        Margin = new Thickness(6, 0, 2, 0),
+    };
     public TextBlock Status { get; } = new()
     {
         FontSize = 12, Foreground = Theme.Dim, VerticalAlignment = VerticalAlignment.Center,
@@ -139,7 +152,16 @@ internal sealed class AuraFrame
             buttons.Children.Add(max);
         }
         buttons.Children.Add(WindowButton("M4,4 L12,12 M12,4 L4,12", () => _window.Close(), close: true));
-        Grid.SetColumn(buttons, 4); bar.Children.Add(buttons);
+        var right = new StackPanel { Orientation = Orientation.Horizontal };
+        // 操作の上では帯のドラッグを始めない。窓ボタンは自分で押下を
+        // 止めているが、Controls の中身（AuraButton やスイッチ）は
+        // 押下を素通しするので、止めなければ押すたびにドラッグが
+        // 始まり、離す合図がボタンへ届かず全部無反応になる
+        // （2026-12-24 実機で判明）
+        Controls.MouseLeftButtonDown += (_, e) => e.Handled = true;
+        right.Children.Add(Controls);
+        right.Children.Add(buttons);
+        Grid.SetColumn(right, 4); bar.Children.Add(right);
 
         bar.MouseLeftButtonDown += (_, e) =>
         {

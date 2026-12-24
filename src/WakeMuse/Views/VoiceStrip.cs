@@ -62,6 +62,13 @@ internal sealed class VoiceStrip : FrameworkElement
     public (double X, double Width, Color Color)? RailLine { get; set; }
     /// <summary>サイドチャット一覧の区切り線。広い窓でだけ出る。</summary>
     public (double X, double Width, Color Color)? ListLine { get; set; }
+    /// <summary>一覧の地の色。一覧が開いている回だけ、帯の左側を
+    /// この色で塗ってパネルが帯まで続いて見えるようにする。
+    /// 切り替えの回だけ描き直すので、常時の負担にはならない。</summary>
+    public Color? PanelColor { get; set; }
+    /// <summary>列（レール）の地の色。本文の地とは別色なので、帯の
+    /// 左端はこれに合わせる。読めなかった回は null で塗らない。</summary>
+    public Color? RailBg { get; set; }
     public VoiceVisualState State { get; private set; } = VoiceVisualState.Idle;
     public double Level { get; set; }
     /// <summary>考え中の12点の回り具合。タイマーが進める。</summary>
@@ -153,6 +160,21 @@ internal sealed class VoiceStrip : FrameworkElement
             _ => BarPalette.OrbThinking,
         };
 
+        // 帯の左側の地。列の地と一覧の地は本文の地と別色なので、
+        // ページ側の実測色で塗り分けて、帯がページの続きに見える
+        // ようにする。後光より先に塗る（光は地の上にも薄く乗る）
+        var railLeft = RailLine is { } rl0 ? Math.Max(0, rl0.X - rl0.Width) : 0;
+        if (RailBg is { } rbg && RailLine is not null)
+            dc.DrawRectangle(new SolidColorBrush(rbg), null,
+                new Rect(0, 0, railLeft, h));
+        if (ListLine is { } pl)
+        {
+            var fill = PanelColor ?? RailBg;
+            if (fill is { } pc)
+                dc.DrawRectangle(new SolidColorBrush(pc), null,
+                    new Rect(railLeft, 0, Math.Max(0, pl.X - railLeft), h));
+        }
+
         // ── 後光 ── 窓の光源はオーブ1つだけ（2026-12-22 作者。
         // 右上の背景も光らせていた頃は光源が2つあるように見えた）。
         // 声の水準で広がる分はここで、バーの面の中に収める。切り取りを
@@ -163,13 +185,16 @@ internal sealed class VoiceStrip : FrameworkElement
             roomAbove: Math.Min(cy, h - cy), Flash, w, LightBackground ? 1.9 : 1);
         dc.Pop();
 
-        // 横の仕切り線は置かない。代わりにページの縦の区切り線を、
-        // 同じ位置・太さ・色でバーの中まで続ける（2026-12-22 作者。
-        // 線がバーで切れると面が分かれて見える）
-        foreach (var line in new[] { RailLine, ListLine })
-            if (line is { } l)
-                dc.DrawRectangle(Theme.Frozen(l.Color), null,
-                    new Rect(l.X - l.Width, 0, l.Width, h));
+        // ページの縦の区切り線の続き。帯があるので線はここで切れる。
+        // ページ側の実測（位置・太さ・色）どおりに帯の中へ続ける。
+        // 実測の X は線の右端なので、描くのは [X-太さ, X] の範囲
+        // （2026-12-24 実機。X から描くと太さの分だけ右へずれていた）
+        if (RailLine is { } rail)
+            dc.DrawRectangle(new SolidColorBrush(rail.Color), null,
+                new Rect(Math.Max(0, rail.X - rail.Width), 0, Math.Max(1, rail.Width), h));
+        if (ListLine is { } list)
+            dc.DrawRectangle(new SolidColorBrush(list.Color), null,
+                new Rect(Math.Max(0, list.X - list.Width), 0, Math.Max(1, list.Width), h));
 
         // ── オーブ ── 質感の正本はここだったが、描く部品自体は
         // AuraMaterial へ集めて、バーの丸いもの全部で共用する。

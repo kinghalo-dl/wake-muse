@@ -8,10 +8,15 @@ namespace WakeMuse.Core;
 /// 出し直した回が187msで返ったので1秒へ縮めた。出し直した先も詰まる
 /// ことはあるので、2回目は最後まで待ち、失敗が返れば WebReloadPolicy の
 /// 間隔に戻る。向こうを叩き続ける形にはしない。
+///
+/// 2026-12-24 に6秒へ戻した。1秒では「遅いだけの正常な読み込み」まで
+/// 切り捨てて出し直す形になり、混んでいる朝に2回とも（06:43・07:04）
+/// 出し直した先が固まった。遅いだけの回は最後まで待つ方が、起きにくい。
+/// 本当に返事が無い回は6秒で見切る。
 /// </summary>
 public sealed class SlowResponsePolicy
 {
-    public const int WaitMs = 1000;
+    public const int WaitMs = 6000;
     bool _used;
 
     /// <summary>

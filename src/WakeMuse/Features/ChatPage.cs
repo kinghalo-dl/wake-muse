@@ -100,13 +100,18 @@ internal sealed class ChatPage(FeatureContext f)
         _slowTimer.Start();
     }
 
-    void SetSettled(bool on)
+    void SetSettled(bool on, bool content = false)
     {
         if (Settled == on) return;
         Settled = on;
         if (on) _settleFallback?.Stop();
         f.Raise(AppPart.ChatPage);
-        if (on) f.Standby.OnLeftSettled();
+        // 右の待機を解くのは「本当に描けた」回だけ。時間切れで
+        // 落ち着いたことにした回は帯の同期のためで、左がまだ
+        // 読み込み中なのに右のページ読み込みまで重ねると、混んだ
+        // 回線で互いに遅くする（2026-12-24 実機）。右は上限の
+        // 20秒でどのみち用意される
+        if (on && content) f.Standby.OnLeftSettled();
     }
 
     /// <summary>
@@ -119,19 +124,35 @@ internal sealed class ChatPage(FeatureContext f)
         if (Settled) return;
         var gen = ++_settleGeneration;
         var t0 = Environment.TickCount64;
+        var content = false;
         while (true)
         {
             var probe = await f.Parking.ProbeAsync();
             if (gen != _settleGeneration) return;   // 次の遷移か失敗が来た
             var drawn = probe is { Composer: true } p && (p.Painted || f.Window.Hidden);
-            if (drawn || Environment.TickCount64 - t0 > 6000) break;
+            if (drawn || Environment.TickCount64 - t0 > 6000) { content = drawn; break; }
             await Task.Delay(120);
             if (gen != _settleGeneration) return;
         }
-        SetSettled(true);
+        SetSettled(true, content);
     }
 
     public void GoHome() => _core?.Navigate(f.Defs.HomeUrl);
+
+    /// <summary>
+    /// 手で押す読み直し（タイトル帯右のボタン）。エラー画面で
+    /// 止まった回は自動の手当てが届かないことがある（2026-12-24
+    /// 実機: 応答8秒の後に Timed out の画面で静止し、遷移の失敗にも
+    /// 白画面にも数えられなかった）。自動で繰り返す形にはせず、
+    /// 押したときだけ左のページを読み直す。手動の数え直しは
+    /// OnNavigationStarting が Reload の種類で見て行う。
+    /// </summary>
+    public void ReloadPage()
+    {
+        if (!Ready) return;
+        try { _core!.Reload(); }
+        catch (Exception ex) { Log.Write("manual reload failed " + ex.Message); }
+    }
 
     /// <summary>枠の用意を待つ。声の経路が起動直後に来た回のため。</summary>
     public async Task<bool> WaitReadyAsync(int timeoutMs = 8000)

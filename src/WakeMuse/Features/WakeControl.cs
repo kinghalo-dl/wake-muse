@@ -31,17 +31,15 @@ internal sealed class WakeControl
             if (f.S.VoiceCommandEnabled && !Listener.SuppressCommands)
                 f.Ui.Post(f.Command.OnWakeHeard);
         };
-        Listener.ContinuationWaiting += () =>
-        {
-            // 静かなまま500ms過ぎた回だけの短音。続きを言い出している回には出さない
-            if (f.S.VoiceChimeEnabled) WakeChime.PlayPicked(f.S.VoiceChimeVolumePercent);
-        };
+        // 続き待ちでは鳴らさない。合言葉だけの回は直後に通話開始音が鳴り、
+        // 合図が2つ重なって化ける（2026-12-23 実機）。声の合図は経路ごとに
+        // 1つだけにする（通話は開始音、命令は聞き取り音、失敗は失敗音）
         Listener.CommandRecording += () => f.Ui.Post(f.Command.OnRecording);
         Listener.CommandRecorded += u =>
             f.Ui.Post(() => _ = f.Command.OnRecordedAsync(u, Listener));
         Listener.WakeOnly += (_, _, _) =>
         {
-            if (f.S.VoiceChimeEnabled) WakeChime.Play(f.S.VoiceChimeVolumePercent);
+            if (f.S.VoiceChimeEnabled) WakeChime.Play(f.S.VoiceChimeVolumePercent, "wake-call");
             f.Ui.Post(OnDetected);
         };
         // 積むだけで受ける。SetStatusLocked はリスナーの _lock の中で

@@ -413,6 +413,32 @@ internal static class CallScript
             if (v > bestV) { bestV = v; best = b; } });
           return best;
         }
+        // 記録だけ。候補の条件も点数も pickEnd も変えない
+        function endSearchDiag(card) {
+          if (!card) return '';
+          const marked = card.querySelector('[data-wake-end]');
+          const cands = buttonCandidates(card);
+          let best = null, bestV = Number.NEGATIVE_INFINITY, bestL = '-', bestParts = '-';
+          cands.forEach((b, i) => {
+            const l = label(b), r = rect(b); let v = 0; const parts = [];
+            if (RE.end.test(l)) { v += W.endLabel; parts.push('label:' + W.endLabel); }
+            if (RE.mute.test(l) || RE.speaker.test(l)) { v += W.endMuteOrSpeaker; parts.push('mute:' + W.endMuteOrSpeaker); }
+            if (isRed(b)) { v += W.endRed; parts.push('red:' + W.endRed); }
+            const svg = b.querySelector('svg');
+            if (svg && phoneSvgRe.test([...svg.querySelectorAll('path')].map(x => x.getAttribute('d')||'').join(' ')))
+              { v += W.endSvgSignature; parts.push('sig:' + W.endSvgSignature); }
+            const right = r.width > 0 ? (r.left / Math.max(1, innerWidth)) * 100
+              : (cands.length > 1 ? i / (cands.length - 1) * 100 : 0);
+            v += right; parts.push('right:' + Math.round(right));
+            if (v > bestV) { bestV = v; best = b; bestL = (l || '-').slice(0, 40) || '-';
+              bestParts = parts.join(',') || '-'; } });
+          const min = TH.endMinScore;
+          const why = marked ? 'matched' : cands.length === 0 ? 'no-cands'
+            : best && bestV > min ? 'matched' : 'below-min';
+          const score = cands.length ? Math.round(bestV) : '-';
+          return `n=${cands.length} best=${score} label=${bestL} why=${why} min=${min}`
+            + ` parts=${bestParts} marked=${marked ? 1 : 0}`;
+        }
         function pickMute(card, end) {
           const marked = card.querySelector('[data-wake-mute]');
           if (marked) return marked;
@@ -978,20 +1004,42 @@ internal static class CallScript
             btns = markButtons(card);
           }
           st.buttons = `end=${btns.end ? 'ok' : 'none'} muteBtn=${btns.mute ? 'ok' : 'none'}`;
+          let noEndAvatar = false;
           if (!btns.end) {
-            // 自分で押せない操作系は隠さない。終了ボタンが特定できない間は
-            // 公式カードのまま出して、本人がそのまま切れる形に留める。
-            // 特定できた次の apply でアバター表示へ進む（実機でも end=none の
-            // 後に end=ok になっている）
-            showCard(card, st,
-              `avatar=${avatar.tagName.toLowerCase()}-held reason=no-end ${othersDiag(st, avatar)}`);
-            return st;
+            // 自分で押せない操作系は隠さない、が原則だ。ただし映像が
+            // 実際に流れ始めた video は、接続が立った証拠として扱い、
+            // 終了ボタンの特定を待たずにアバター表示へ進む（2026-12-23
+            // 作者決定。実機では特定が押下から約1.4秒遅れており、その間
+            // ずっと覆いが掛かっていた）。特定の探索は裏で続き、猶予
+            // （覆いの猶予と同じ3秒）を過ぎても特定できない回は公式
+            // カードへ戻して固定する。本人がそのまま切れる形を失わない
+            // ための受け皿で、この通話の間はアバターへは戻さない。
+            // 映像が流れていない回と video でない回は、今までどおり
+            // カードのまま特定を待つ
+            const liveVideo = avatar.tagName === 'VIDEO' && isVideoPlaying(avatar);
+            if (liveVideo && !st.noEndLocked) {
+              if (st.noEndSince == null) st.noEndSince = NOW;
+              if (NOW - st.noEndSince > 3000) {
+                st.noEndLocked = true;
+                showCard(card, st,
+                  `avatar=${avatar.tagName.toLowerCase()}-held reason=no-end ${othersDiag(st, avatar)}`);
+                return st;
+              }
+              noEndAvatar = true;
+            } else {
+              showCard(card, st,
+                `avatar=${avatar.tagName.toLowerCase()}-held reason=no-end ${othersDiag(st, avatar)}`);
+              return st;
+            }
+          } else {
+            st.noEndSince = null;
           }
           markAvatarTree(card, avatar);
           if (avatar.tagName === 'VIDEO' && !avatar.paused) st.playTries = 0;
           tryPlay(st, avatar, false);
           st.motion = updateMotion(st, avatar);
           showAvatar(card, avatar, st);
+          if (noEndAvatar) st.diag += ' no-end-avatar';
           return st;
         }
 
@@ -1092,6 +1140,7 @@ internal static class CallScript
             mediaLive: mediaLive(card && card.el),
             presented: presented.form, presentedOk: presented.ok,
             summary: ACTION === 'summary' ? callSummary() : '',
+            endSearch: card ? endSearchDiag(card.el) : '',
             diag: [diag || '', extra].filter(Boolean).join(' '),
             url: location.href,
             // 一致候補が無効な回も、待ちの対象として電話ありにする。

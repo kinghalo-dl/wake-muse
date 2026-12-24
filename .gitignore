@@ -5,3 +5,4 @@ mocks/
 .vs/
 
 artifacts/
+__pycache__/

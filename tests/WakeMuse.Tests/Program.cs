@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using WakeMuse.Core;
 
 var failed = 0; var total = 0;
@@ -422,7 +422,7 @@ Check("URLとメールは保存して読み直せる",
     bridgeReload.BridgeUrl == "http://127.0.0.1:18091"
     && bridgeReload.BridgeEmail == "relay@example.invalid");
 var settingsUi = File.ReadAllText(Path.Combine(
-    Path.GetDirectoryName(Path.GetFullPath(args[0]))!, "..", "src", "WakeMuse", "Views", "SettingsWindow.cs"));
+    Path.GetDirectoryName(Path.GetFullPath(defsPath))!, "..", "src", "WakeMuse", "Views", "SettingsWindow.cs"));
 Check("URLの編集は設定へ書く",
     settingsUi.Contains("s.BridgeUrl = url.Text.Trim()")
     && settingsUi.Contains("url.TextChanged"));
@@ -498,6 +498,16 @@ Check("手渡しは起動役からの回ではしない",
 var dedicated = "aaaaaaaa-1111-2222-3333-444444444444";
 var other = "bbbbbbbb-1111-2222-3333-444444444444";
 string Thread(string x) => $"https://muse.ai/thread/{x}";
+Check("コピーの待機先は通話用があっても左のチャット",
+    CallMirror.Decide(Thread(other)) == new CallStandby.Target(other, "mirror"));
+Check("コピーの待機先はチャットでないページでは無い",
+    !CallMirror.Decide("https://muse.ai/").HasTarget);
+Check("今のページで始める回はコピーが持っていればコピーの面",
+    CallMirror.ChoosePage(targetDedicated: false, mirrorHoldsTarget: true) == CallMirror.Page.Mirror);
+Check("今のページで始める回もコピーが無ければ主の面",
+    CallMirror.ChoosePage(targetDedicated: false, mirrorHoldsTarget: false) == CallMirror.Page.Primary);
+Check("通話用で始める回はコピーがあっても主の面",
+    CallMirror.ChoosePage(targetDedicated: true, mirrorHoldsTarget: true) == CallMirror.Page.Primary);
 Check("声で別のチャットを開いていれば通話用へ遷移してから始める",
     CallRouting.Decide(CallEntry.Voice, Thread(other), dedicated) == new CallRouting.Target(dedicated, true, true));
 Check("声でも通話用にいれば遷移しない",
@@ -839,6 +849,13 @@ Check("静止画はルート同士で見つかる",
 Check("静止画は大きさが違えば出さない",
     RestoreFrame.SizeMatches(940, 688, 940, 688)
     && !RestoreFrame.SizeMatches(1200, 688, 940, 688));
+Check("通話の面の絵は全幅で撮った物だけが重なる",
+    RestoreFrame.CallPaneMatches(940, 688, 937, 688)
+    && RestoreFrame.CallPaneMatches(930, 680, 937, 688)
+    && !RestoreFrame.CallPaneMatches(470, 688, 937, 688)
+    && !RestoreFrame.CallPaneMatches(760, 688, 937, 688)
+    && !RestoreFrame.CallPaneMatches(940, 400, 937, 688)
+    && !RestoreFrame.CallPaneMatches(940, 688, 0, 688));
 frameStore.Put(new RestoreFrame(new byte[10], "https://muse.ai/", 940, 688, 2));
 frameStore.Put(new RestoreFrame(new byte[10], "https://muse.ai/thread/12345678-1234-1234-1234-1234567890ab", 940, 688, 3));
 Check("静止画は容量を超えたら古い順に捨てる", frameStore.Count == 2);
@@ -865,6 +882,10 @@ var closing = new RailSyncGate();
 closing.OnSettled(); closing.Judge(true, false, 900, 100);
 Check("一覧を閉じた回は2回続けて確かめてから消す",
     !closing.Judge(true, true, 900, 60000) && closing.Judge(true, true, 900, 60600));
+var watchClosing = new RailSyncGate();
+watchClosing.OnSettled(); watchClosing.Judge(true, false, 900, 100);
+Check("見張りと探索が揃った閉じは1回で消す",
+    watchClosing.Judge(true, true, 900, 60000, confirmed: true));
 Check("一覧だけ閉じたら探し直しは終わり", closing.ShouldScan("x") && closing.Judge(true, false, 900, 61000) && !closing.ShouldScan("x"));
 var noRail = new RailSyncGate();
 noRail.OnSettled(); noRail.ShouldScan("login");
@@ -877,8 +898,8 @@ Check("読み直した後の空振りも前の姿を保つ", noRail.ShouldScan("
 
 // ── 返事の来ない読み込み ── 出し直しは1回だけ、チャットのページだけ
 var slow = new SlowResponsePolicy();
-// 実機の普段の返事は172〜235ms。普段の回を出し直さず、復帰の目安1秒を大きく超えない
-Check("見切りは普段の返事より十分長い", SlowResponsePolicy.WaitMs is >= 800 and <= 1500);
+// 実機の普段の返事は172〜235ms。遅いだけの回（実測8秒）まで切り捨てない
+Check("見切りは普段の返事より十分長い", SlowResponsePolicy.WaitMs is >= 5000 and <= 8000);
 Check("チャットのページは見張る", slow.ShouldWatch("https://muse.ai/", false)
     && slow.ShouldWatch($"https://muse.ai/thread/{id}", false));
 Check("ログインの途中と外のページは出し直さない", !slow.ShouldWatch("https://muse.ai/login", false)
@@ -909,6 +930,127 @@ Check("通話ボタン待ちの経過を残す",
     PhoneWait.Scan(2, "phone disabled label=通話 n=1") == "phone wait scan=2 phone disabled label=通話 n=1"
     && PhoneWait.Enabled(3) == "phone wait enabled scan=3"
     && PhoneWait.Timeout(32) == "phone wait timeout scans=32 intervalMs=250 limitMs=8000");
+var startLog = CallStartLog.Format(
+    "tray-call", "dedicated", "hit", 0, "",
+    12, 3, 80, 95, 110, 140, 0, 0,
+    400, 520, 520, 120, "avatar-ok", 18.2, 41.0, 64000,
+    CallStartLog.Tray(true, 0, "Parked"));
+Check("開始の計測は入口と待ちの内訳を1行に残す",
+    startLog.Contains("source=tray-call") && startLog.Contains("standby=hit")
+    && startLog.Contains("showMs=12") && startLog.Contains("waitChatMs=80")
+    && startLog.Contains("phoneWaitMs=0") && startLog.Contains("revealReason=avatar-ok")
+    && startLog.Contains("scriptBytes=64000")
+    && startLog.Contains("tray rightDedicated=1 rightW=0 leftPark=Parked"));
+var stillLog = CallStartLog.Format(
+    "tap", "current", "miss", 1, "miss-nav",
+    0, 0, 3390, 3390, 3468, 4609, 1109, 4,
+    5171, 6734, 6734, 1563, "avatar-ok", 10.1, 63.0, 53956,
+    "", true, 355);
+Check("開始の計測は静止画の使用と要求までの時間を残す",
+    stillLog.Contains("still=1") && stillLog.Contains("stillMs=355")
+    && startLog.Contains("still=0"));
+// ── 通話の不変条件（手順B）──
+var layout = new CallLayout();
+foreach (var w in new[] { 640.0, 830.0, 831.0, 929.0, 940.0, 1411.0 })
+{
+    var plan = layout.Begin(w);
+    Check($"幅{w:0}でも割り振りの合計は窓幅のまま",
+        CallInvariants.SplitKeepsOuterWidth(w, plan));
+    Check($"幅{w:0}の開始で窓の外形は入力のまま",
+        CallInvariants.CallTransitionKeepsOuter(w, 873, w, 873));
+    Check($"幅{w:0}の終了で窓の外形は入力のまま",
+        CallInvariants.CallTransitionKeepsOuter(w, 875, w, 875));
+}
+Check("開始前後で外形が変わったら失敗",
+    !CallInvariants.CallTransitionKeepsOuter(831, 873, 929, 875));
+Check("通話のあいだの手動リサイズは開始の違反にしない",
+    CallInvariants.SizeChangedBetweenCalls(929, 875, 831, 873)
+    && CallInvariants.CallTransitionKeepsOuter(831, 873, 831, 873));
+Check("開始の外形ログは変化が無い回も大きさを残す",
+    CallMeasureLog.OuterTransition("start", "app", 831, 873, 831, 873)
+        == "call window size start 831x873 source=app");
+Check("開始で外形が変わったらアプリ側の変化として残す",
+    CallMeasureLog.OuterTransition("start", "app", 929, 875, 831, 873)
+        .Contains("changed start") && CallMeasureLog.OuterTransition("start", "app", 929, 875, 831, 873)
+        .Contains("source=app"));
+Check("手動リサイズとアプリの変更はログで区別する",
+    CallMeasureLog.WindowSize("user", 929, 875, 831, 873, false).Contains("window size user")
+    && CallMeasureLog.WindowSize("app", 600, 800, 640, 800, true).Contains("window size app"));
+Check("終了ボタン探索の要約は候補数と不一致理由を残す",
+    CallMeasureLog.EndSearch(1, 0, "n=2 best=180 label=Mute microphone why=below-min min=400 parts=mute:-900 marked=0")
+        == "call end search poll=1 coverMs=0 n=2 best=180 label=Mute microphone why=below-min min=400 parts=mute:-900 marked=0");
+Check("通知音の再生は名前と発生元を残す",
+    CallMeasureLog.Chime("picked", "wake-picked", 40) == "chime play name=picked source=wake-picked vol=40"
+    && CallMeasureLog.Chime("call", "wake-call", 60) == "chime play name=call source=wake-call vol=60");
 
+// 通知音の波形。再生経路を差し替えても音の形が変わらないことを固定する。
+// 長さは 60ms＋20ms の無音＋100ms、1音の回は 90ms。継ぎ目で波形が
+// 跳ぶとビビリ音に聞こえるので、隣接差分は正弦波の理論上限以下にする。
+{
+    var csS = ChimeSamples.Build(48000, 2, 70, 880, 1320);
+    Check("通知音の長さは2音で180ms", csS.Length == (int)(48000 * 0.18) * 2);
+    var csSingle = ChimeSamples.Build(48000, 2, 70, 1046, 1046, single: true);
+    Check("通知音の長さは1音で90ms", csSingle.Length == (int)(48000 * 0.09) * 2);
+    var csPeak = 0f;
+    foreach (var sv in csS) csPeak = Math.Max(csPeak, Math.Abs(sv));
+    Check("通知音の振幅は上限以内で音量に比例する",
+        csPeak <= ChimeSamples.PeakAmplitude && csPeak > ChimeSamples.PeakAmplitude * 0.6);
+    var csSilent = true;
+    foreach (var sv in ChimeSamples.Build(48000, 1, 0, 880, 1320)) csSilent &= sv == 0f;
+    Check("音量0は無音", csSilent);
+    var csGapOk = true;
+    for (var csF = (int)(48000 * 0.06); csF < (int)(48000 * 0.08); csF++) csGapOk &= csS[csF * 2] == 0f;
+    Check("2音の間は20msの無音", csGapOk);
+    var csChannelsOk = true;
+    for (var csI = 0; csI + 1 < csS.Length; csI += 2) csChannelsOk &= csS[csI] == csS[csI + 1];
+    Check("全チャンネル同じ波形", csChannelsOk);
+    var csBound = 2 * Math.PI * 1320 / 48000 * ChimeSamples.PeakAmplitude + 1e-4;
+    var csJumpOk = true;
+    for (var csI = 2; csI < csS.Length; csI++) csJumpOk &= Math.Abs(csS[csI] - csS[csI - 2]) <= csBound;
+    Check("波形の跳びは正弦波の理論上限以下", csJumpOk);
+    var csHeadTailOk = Math.Abs(csS[0]) < 1e-4 && Math.Abs(csS[^1]) < 0.01;
+    Check("頭と尾はほぼゼロから始まり終わる", csHeadTailOk);
+}
+Check("通話の入口は同じ開始経路へ合流する",
+    CallInvariants.SameStartPath("tray-call")
+    && CallInvariants.SameStartPath("wake-word")
+    && CallInvariants.SameStartPath("wake-command")
+    && CallInvariants.SameStartPath("tap")
+    && CallInvariants.SameStartPath("bar")
+    && CallRouting.EntryOf("wake-word") == CallEntry.Voice
+    && CallRouting.EntryOf("tray-call") == CallEntry.Button
+    && CallRouting.EntryOf("tap") == CallEntry.Button);
+Check("左パークのどの状態でも開始を止めない",
+    new[] { "None", "Parking", "Parked", "Failed", "Returning" }
+        .All(p => !CallInvariants.ParkBlocksStart(p)));
+Check("セッションオフでも中継停止でも開始を止めない",
+    !CallInvariants.SessionBlocksStart(false, false)
+    && !CallInvariants.SessionBlocksStart(true, true));
+Check("通話が終わったら左は元のページへ戻す",
+    CallInvariants.ParkAfterCallDecision("Parked", false) == CallInvariants.ParkAfterCall.Return
+    && CallInvariants.ParkAfterCallDecision("Parking", false) == CallInvariants.ParkAfterCall.Return);
+Check("窓が隠れている回は通話終了で左を戻さない",
+    CallInvariants.ParkAfterCallDecision("Parked", true) == CallInvariants.ParkAfterCall.Leave
+    && CallInvariants.ParkAfterCallDecision("Failed", true) == CallInvariants.ParkAfterCall.Leave);
+Check("移し損ねた回は通話終了で状態だけ畳む",
+    CallInvariants.ParkAfterCallDecision("Failed", false) == CallInvariants.ParkAfterCall.ClearOnly);
+Check("移していない回は通話終了でも左に触らない",
+    CallInvariants.ParkAfterCallDecision("None", false) == CallInvariants.ParkAfterCall.Leave
+    && CallInvariants.ParkAfterCallDecision("Returning", false) == CallInvariants.ParkAfterCall.Leave
+    && CallInvariants.ParkAfterCallDecision(null, false) == CallInvariants.ParkAfterCall.Leave);
+Check("開始の読み直しは描画の猶予のあと最大1回",
+    !CallReadyPolicy.ShouldReload(200, 0, false)
+    && CallReadyPolicy.ShouldReload(CallReadyPolicy.DrawGraceMs, 0, false)
+    && !CallReadyPolicy.ShouldReload(4000, 1, false)
+    && CallReadyPolicy.ShouldReload(100, 0, true)
+    && !CallReadyPolicy.ShouldReload(100, 1, true));
+Check("状態は待機から開始、通話、終了、待機へ戻る",
+    CallPhaseMachine.Settled(CallPhaseMachine.End(CallPhaseMachine.Connected(
+        CallPhaseMachine.Start(CallPhase.Standby)))) == CallPhase.Standby);
+Check("読み直しがあった回は理由も残す",
+    CallStartLog.Format("wake-word", "dedicated", "hit", 2, "not-drawn",
+        8, 2, 13500, 13546, 13640, 15000, 1400, 5,
+        15578, 17140, 17140, 1562, "avatar-ok", 20, 50, 64000)
+        .Contains("reload=2 reloadWhy=not-drawn"));
 Console.WriteLine(failed == 0 ? $"all {total} checks passed" : $"{failed}/{total} checks failed");
 return failed == 0 ? 0 : 1;

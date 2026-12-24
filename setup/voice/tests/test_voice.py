@@ -141,7 +141,7 @@ class Voice(unittest.TestCase):
         self.assertIn("音量45%", plain)
 
     def test_success_say_is_one_short_sentence(self):
-        # 2026-12-20 作者決定。成功した回は「〇〇しました。」だけで、
+        # 成功した回は「〇〇しました。」だけで、
         # 画面から拾った題名も検証の但し書きも入れない。〇〇は頼まれた
         # 用事の言い方。理由を言うのは、できなかったときと取り違えの
         # 可能性があるときだけ

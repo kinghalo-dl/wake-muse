@@ -31,9 +31,17 @@ namespace WakeMuse.Views;
 public sealed partial class MainWindow
 {
     readonly CallLayout _callLayout = new();
+    double _callOuterW, _callOuterH;
+    double _sizeLogW, _sizeLogH;
+    bool _appSizing;
     // 通話の開始から終了まで。開始中も含む（割るのは開始の瞬間）
     bool _callLayoutEngaged;
+    // 右の面は2枚（主と、今見ているチャットのコピー）。_callWeb は
+    // 今出ている方を指す。残りの道具（静止画の寸法、下地の色）は
+    // 出ている面に対して効けばよいので、こちらだけを見る
     WebView2? _callWeb;
+    WebView2? _callWebPrimary;
+    WebView2? _callWebMirror;
     DispatcherTimer? _avatarRelayoutTimer;
     DispatcherTimer? _railSyncTimer;
     long _lastSizeAt, _lastRailSyncAt;
@@ -63,7 +71,7 @@ public sealed partial class MainWindow
         var migrate = !S.WideLayoutMigrated;
         var r = StartupGeometry.Resolve(
             new ExpansionGeometry.Rect(left, top, Width, Height), work, migrate);
-        Left = r.Left; Top = r.Top; Width = r.Width; Height = r.Height;
+        ApplyAppGeometry(r.Left, r.Top, r.Width, r.Height);
         if (!migrate) return;
         // 印と大きさを一緒に保存する。印だけ先に残ると、次に開く前に
         // 落ちた回に、狭い窓のまま移行済みになってしまう
@@ -84,15 +92,40 @@ public sealed partial class MainWindow
     /// 電話ボタンへ進み、持っていない回は覆いの下で遷移を待つ。
     /// どちらでも見える動きは同じだ。
     /// </summary>
+    (double W, double H) OuterNow() =>
+        (ActualWidth > 0 ? ActualWidth : Width, ActualHeight > 0 ? ActualHeight : Height);
+
+    void ApplyAppGeometry(double left, double top, double width, double height)
+    {
+        _appSizing = true;
+        try { Left = left; Top = top; Width = width; Height = height; }
+        finally { _appSizing = false; }
+    }
+
+    void NoteCallOuterTransition(string when, double beforeW, double beforeH)
+    {
+        var (w, h) = OuterNow();
+        if (!CallInvariants.CallTransitionKeepsOuter(beforeW, beforeH, w, h))
+            Log.Write(CallMeasureLog.OuterTransition(when, "app", beforeW, beforeH, w, h));
+        _callOuterW = w;
+        _callOuterH = h;
+        _sizeLogW = w;
+        _sizeLogH = h;
+    }
+
     void PrepareCallLayout()
     {
         HideRestoreFrame("call-layout");
+        var (beforeW, beforeH) = OuterNow();
+        if (CallInvariants.SizeChangedBetweenCalls(_callOuterW, _callOuterH, beforeW, beforeH))
+            Log.Write(CallMeasureLog.BetweenCalls(_callOuterW, _callOuterH, beforeW, beforeH));
         _callLayoutEngaged = true;
         var w = WindowWidthNow();
         var plan = _callLayout.Begin(w);
         Log.Write($"call layout: window={w:0} muse={plan.MuseWidth:0} "
                 + (plan.ChatVisible ? $"chat={plan.ChatWidth:0}" : "chat=folded (narrow)"));
         AnimateCallPlan(plan);
+        NoteCallOuterTransition("start", beforeW, beforeH);
     }
 
     /// <summary>
@@ -103,6 +136,7 @@ public sealed partial class MainWindow
     void ExitCallLayout()
     {
         if (!_callLayoutEngaged) return;
+        var (beforeW, beforeH) = OuterNow();
         _callLayoutEngaged = false;
         _avatarRelayoutTimer?.Stop();
         // 終わる瞬間が一番厳しかった（2026-12-22 作者）。右を
@@ -113,7 +147,9 @@ public sealed partial class MainWindow
             _leftColumn.Width = new GridLength(1, GridUnitType.Star);
             _rightColumn.Width = new GridLength(0);
             LayoutBar();
+            NoteCallOuterTransition("end", beforeW, beforeH);
         });
+        NoteCallOuterTransition("end", beforeW, beforeH);
         LayoutBar();
     }
 
@@ -205,6 +241,12 @@ public sealed partial class MainWindow
 
     void OnWindowSizeChanged(object? sender, SizeChangedEventArgs e)
     {
+        var (nowW, nowH) = OuterNow();
+        if (_sizeLogW > 0 && !CallInvariants.OuterSizeUnchanged(_sizeLogW, _sizeLogH, nowW, nowH))
+            Log.Write(CallMeasureLog.WindowSize(_appSizing ? "app" : "user",
+                _sizeLogW, _sizeLogH, nowW, nowH, _callLayoutEngaged));
+        _sizeLogW = nowW;
+        _sizeLogH = nowH;
         _layoutTimer?.Stop(); _layoutDone = null;   // 掴んでいる間は即時が正解
         foreach (var g in _resizeGrips) g.BringToFront();
         // 幅が変わるとページの列自体が出入りする。2秒の読み直しを
@@ -275,7 +317,9 @@ public sealed partial class MainWindow
                     ActualHeight > 0 ? ActualHeight : Height);
                 var target = ExpansionGeometry.WidenTo(
                     current, AuraFrame.WorkArea(this), CallLayout.FoldBelow);
-                Left = target.Left; Width = target.Width; w = target.Width;
+                ApplyAppGeometry(target.Left, Top, target.Width,
+                    ActualHeight > 0 ? ActualHeight : Height);
+                w = target.Width;
                 Log.Write($"call layout: widened to {w:0} for the chat pane");
             }
             // 最大化した小さい画面や、作業領域自体が 640 未満の回は
@@ -290,23 +334,59 @@ public sealed partial class MainWindow
     /// <summary>
     /// 右の通話専用の枠を作る。同じ環境（UserDataFolder）を共有するので
     /// ログインは引き継がれる。中身の手配（許可、覆い、待機）は
-    /// 機能側（CallPage）が受け取ってから行う。
+    /// 機能側（CallPage）が受け取ってから行う。面は主とコピーの2枚で、
+    /// 作り方は同じ。コピーは出番まで隠しておく。
     /// </summary>
-    async Task<CoreWebView2?> IWindowPort.CreateCallPageAsync()
+    async Task<CoreWebView2?> IWindowPort.CreateCallPageAsync(bool mirror)
     {
         if (_webEnv is null) return null;
-        _callWeb ??= new WebView2();
-        if (_callWeb.Parent is null) _callHost.Children.Add(_callWeb);
-        await _callWeb.EnsureCoreWebView2Async(_webEnv);
-        // 右は半分の幅しか無いが、ページにはデスクトップの幅で
-        // 見せる。狭い幅のまま通話カードを作ると、公式側が小さい
-        // 画面用の姿（白いカード）で出てくる。通話スクリプトの
-        // 寸法はズーム込みで計算しているので、見える大きさは同じだ
-        _callWeb.ZoomFactor = 0.5;
-        _callWeb.DefaultBackgroundColor = System.Drawing.Color.FromArgb(11, 13, 18);
+        var view = mirror ? _callWebMirror : _callWebPrimary;
+        if (view is null)
+        {
+            view = new WebView2();
+            if (mirror) _callWebMirror = view; else _callWebPrimary = view;
+            _callHost.Children.Add(view);
+            // どちらの面も Visibility は Visible のままにする。畳む
+            // （Collapsed）と中のページが「隠れたページ」になり、通話
+            // ボタンが有効に戻るまで実機で約1.4秒掛かった（2026-12-23
+            // 実機、コピーの面の初回）。表裏は ZIndex で切り替える。
+            // 裏の面は表の面の HWND に隠れるだけで、ページ側からは
+            // 見えている扱いが続く（主の待機が幅0でも生きているのと同じ）
+            view.Visibility = Visibility.Visible;
+            Panel.SetZIndex(view, mirror ? 0 : 1);
+            await view.EnsureCoreWebView2Async(_webEnv);
+            // 右は半分の幅しか無いが、ページにはデスクトップの幅で
+            // 見せる。狭い幅のまま通話カードを作ると、公式側が小さい
+            // 画面用の姿（白いカード）で出てくる。通話スクリプトの
+            // 寸法はズーム込みで計算しているので、見える大きさは同じだ
+            view.ZoomFactor = 0.5;
+            view.DefaultBackgroundColor = System.Drawing.Color.FromArgb(11, 13, 18);
+            // 寸法は変えず、隠れている間も描画を通常のまま保つ
+            try { view.CoreWebView2.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Normal; }
+            catch { /* この版に口が無い回は何もしない */ }
+            _callWeb ??= _callWebPrimary;
+        }
         _layoutTimer?.Stop(); _layoutDone = null;   // 掴んでいる間は即時が正解
         foreach (var g in _resizeGrips) g.BringToFront();
-        return _callWeb.CoreWebView2;
+        return view.CoreWebView2;
+    }
+
+    /// <summary>
+    /// 右に出す面の切り替え。通話の開始でコピーを表へ、終わりで主へ
+    /// 戻す。面の割り振り（列の幅）は変えない。切り替えは ZIndex の
+    /// 入れ替えだけで、どちらの面も Visible のままにする。畳むと中の
+    /// ページが隠れた扱いになり、通話ボタンの有効化が遅れる（上の
+    /// CreateCallPageAsync の注記）。寝かせない約束は両面とも同じ。
+    /// </summary>
+    void IWindowPort.SetCallPaneActive(bool mirror)
+    {
+        var active = mirror ? _callWebMirror : _callWebPrimary;
+        if (active is null) return;
+        _callWeb = active;
+        if (_callWebPrimary is not null)
+            Panel.SetZIndex(_callWebPrimary, mirror ? 0 : 1);
+        if (_callWebMirror is not null)
+            Panel.SetZIndex(_callWebMirror, mirror ? 1 : 0);
     }
 
     // ── 下部の並び ─────────────────────────────────────────────────────────
@@ -315,38 +395,21 @@ public sealed partial class MainWindow
     // 通話かどうかも、停止が出ているかも、位置の入力に入らない。
     // だからホームでも通話中でも、畳んでも開いても、オーブは窓の
     // 真ん中に居続けて、歯車とパネルは左右の端で対になる。
-    // バーの面の左端。サイドメニューの出入りで中央が40pxほど跳ぶので、
-    // 線そのものは即座に切り替えて、ボタンの並びだけ短く滑らせる
+    // バーの面の左端。線もボタンの並びも即座に切り替える。以前は
+    // ボタンの並びだけ短く滑らせていたが、閉じる回に「一覧が閉じる
+    // →帯の色が変わる→ボタンが動く」の段になって見えた
+    // （2026-12-24 作者）。同時に起きる方が正しい
     double _railXShown, _railXTarget;
-    bool _railSeen;
-    DispatcherTimer? _railTimer;
     void SetRailX(double x)
     {
         _railXTarget = x;
-        if (!_railSeen) { _railSeen = true; _railXShown = x; LayoutBar(); return; }
-        // 掴んで変えている最中は即時。向こうの一覧の出入り自体が
-        // 瞬間的で、こちらだけ滑らせると線とボタンがずれて見える。
-        // 離した後と、幅以外の理由で出入りした回だけ短く滑らせる
-        if (Environment.TickCount64 - _lastSizeAt < 350
-            || Math.Abs(x - _railXShown) < 0.5)
-        { _railTimer?.Stop(); _railXShown = x; LayoutBar(); return; }
-        if (_railTimer is null)
-        {
-            _railTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
-            _railTimer.Tick += (_, _) =>
-            {
-                var d = _railXTarget - _railXShown;
-                if (Math.Abs(d) < 0.6) { _railXShown = _railXTarget; _railTimer!.Stop(); }
-                else _railXShown += d * 0.22;   // 200msほどで収まる
-                LayoutBar(); _voiceStrip.InvalidateVisual();
-            };
-        }
-        _railTimer.Start();
+        _railXShown = x;
+        LayoutBar();
     }
 
     void LayoutBar()
     {
-        if (_bar is null || _gearStack is null || _orbButton is null
+        if (_bar is null || _orbButton is null
             || _panelButton is null) return;
         var w = _bar.ActualWidth;
         if (w <= 0) return;
@@ -360,12 +423,7 @@ public sealed partial class MainWindow
 
         var plan = BarLayout.Compute(w, _railXShown);
         _voiceStrip.SetLayout(plan.OrbCenterX);
-        // 歯車の土台（セッション＋歯車の2段）はページの左の列の中心へ。
-        // 読めていない回だけ既定の位置
-        Place(_gearStack, _railIconCenterX is { } icx
-            ? Math.Clamp(icx - _gearStack.Width / 2, 0, Math.Max(0, w - _gearStack.Width))
-            : plan.GearX);
-        // 緊急停止は左の区画で歯車の脇。ジョブ中だけ出ても中央は動かない
+        // 緊急停止は左の区画。ジョブ中だけ出ても中央は動かない
         Place(_stopButton, plan.StopX);
         Place(_dictationButton, plan.DictationX);
         Place(_orbButton, plan.OrbX);

@@ -1077,6 +1077,7 @@ def _save_app(led, args, opt):
 
 
 # ------------------------------------------------- 本人が足したプログラム
+
 # custom/<名前>.py を custom.<名前> という動詞として呼びます。do.py を
 # 書き換えずに足せるので、配布物を更新しても消えません。書き方は
 # custom/README.md です。PC を動かしたいときは、プログラムが steps で
@@ -1167,7 +1168,6 @@ def run_custom(led, verb, args, opt, path):
             and all(s.get("ok", True) for s in result["data"].get("steps") or []):
         result["say"] = say
     return result
-
 
 # --------------------------------------------------------------------- 送信
 def _base():
@@ -1296,7 +1296,8 @@ def send(verb, steps, opt):
             record = _request("GET", f"/api/collections/muse_commands/records/{rid}", token)
         except Exception:
             continue
-        if record.get("status") not in ("pending", "running"):
+        # queued は順番待ちで、まだ終わっていません
+        if record.get("status") not in ("pending", "queued", "running"):
             break
     else:
         # 届かなかった命令が後でまとめて走る形が一番危ないので、消してから返します
@@ -1746,8 +1747,8 @@ def voice_wait(led, args, opt, path):
 # ------------------------------------------- 合言葉の感度を会話で変える口
 # 部屋とマイクで最適が違うので、感度は段（-2..+2）1つを台帳に持ち、
 # 個々の値へ展開した wake-sensitivity.json をアプリへ置きます。既定の0は
-# 2026-12-19 の実測（布団からの声は「ズ」しか残らなかった）を受けた
-# 構成で、常時側の増幅64倍と、拾い損ねた区間の聞き直しが入っています。
+# 離れた小声（「ミューズ」が「ズ」しか残らない）に合わせた構成で、
+# 常時側の増幅64倍と、拾い損ねた区間の聞き直しが入っています。
 # 「拾ってくれない」は段を上げ、「誤爆が多い」は下げます。-2では聞き直し
 # 自体を切るので、動画の音で困る環境ではそこが最後の手です。
 WAKE_SENSITIVITY_LEVELS = {

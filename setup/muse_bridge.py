@@ -73,8 +73,14 @@ def main():
         print(json.dumps(items[0] if items else {"error": "ハートビートがありません"}, ensure_ascii=False, indent=2))
         return
 
+    # 待つのをやめた後で走り出さないように、始めてよい期限を待つ秒数に揃える。
+    # 始まった後の実行は止めない
+    options = json.dumps({"valid_for_sec": a.timeout, "queue_timeout_sec": a.timeout})
+    if a.kind == "verb" and '"meta"' in a.payload:
+        options = ""   # 動詞は payload の meta に期限を持つ。options を付けると meta が読まれない
     fields = {"kind": a.kind, "status": "pending", "command": a.command, "payload": a.payload,
-               "cwd": a.cwd, "purpose": a.purpose, "elevate": "true" if a.elevate else "false"}
+               "cwd": a.cwd, "purpose": a.purpose, "elevate": "true" if a.elevate else "false",
+               "options": options}
     if a.attach:
         body, ctype = multipart(fields, "attachment", a.attach)
         record = request("POST", "/api/collections/muse_commands/records", token, body, content_type=ctype)
@@ -86,10 +92,12 @@ def main():
     while time.time() < deadline:
         time.sleep(1)
         record = request("GET", f"/api/collections/muse_commands/records/{rid}", token)
-        if record.get("status") not in ("pending", "running"):
+        # queued は順番待ちで、まだ終わっていない
+        if record.get("status") not in ("pending", "queued", "running"):
             break
     else:
-        raise SystemExit(f"タイムアウト。コマンド {rid} は {record.get('status')} のままです")
+        raise SystemExit(f"タイムアウト。コマンド {rid} は {record.get('status')} のままです。"
+                         "running なら実行は続いています。送り直す前に結果を確かめてください")
 
     if a.out and record.get("attachment"):
         # protected なファイルは Authorization ヘッダだけでは404になる。

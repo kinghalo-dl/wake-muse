@@ -103,6 +103,14 @@ public interface IWindowPort
     /// <summary>そのページの静止画があれば出す。消すのは窓が決める。</summary>
     void ShowFrame(string url, string source);
 
+    /// <summary>通話の面へ、行き先ページの静止画を出すよう頼む。絵が
+    /// 無い・寸法が合わない回は false で、覆いのベタのまま進む。</summary>
+    bool ShowCallFrame(string url);
+    /// <summary>通話の静止画が実際に出た時刻（TickCount64）。出ていない回は 0。</summary>
+    long CallFrameShownAt { get; }
+    /// <summary>通話の静止画を下ろす。</summary>
+    void HideCallFrame(string reason);
+
     /// <summary>窓を出して前面へ持ってくる。</summary>
     void ShowInFront();
     void HideToTray();
@@ -111,6 +119,14 @@ public interface IWindowPort
     bool FirstRunVisible { get; }
     void FinishFirstRun();
 
-    /// <summary>右の通話専用の枠を作って中身を返す。作れない回は null。</summary>
-    Task<CoreWebView2?> CreateCallPageAsync();
+    /// <summary>右の通話専用の枠を作って中身を返す。作れない回は null。
+    /// mirror は「今見ているチャット」の温かいコピーの面。</summary>
+    Task<CoreWebView2?> CreateCallPageAsync(bool mirror);
+
+    /// <summary>右の面に出すページを切り替える（主か、コピーか）。
+    /// 通話の開始で選び、終わりで主へ戻す。</summary>
+    void SetCallPaneActive(bool mirror);
+
+    /// <summary>右列の今の幅。待機中の計測用で、割り振りは変えない。</summary>
+    double CallColumnWidth { get; }
 }

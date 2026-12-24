@@ -17,14 +17,17 @@ namespace WakeMuse.Views;
 /// 左のチャットが半分に縮んで右に通話が出る。終わればチャットが
 /// 全幅へ戻る。見えている左は通話でも触らず、右の通話専用が受ける
 /// （割り振りは MainWindow.Layout.cs、通話と待機の進め方は Features/）。
-/// 下部は A2「オーブ中心」（2026-12-20 作者）。バーは常に窓の
-/// 全幅で、左端に歯車、中央にオーブと通話、右端に通話中だけ出る
-/// 小さなパネルのアイコン。位置は窓幅だけで決まるので（BarLayout）、
-/// 要素の出し入れでも通話の開始と終了でも中央は跳ねない。
+/// 下部は A2「オーブ中心」（2026-12-20 作者）の並びの帯で、
+/// WebView は帯の上まで。ページには CSS 等で一切手を入れない
+/// （2026-12-24 作者。入力欄を持ち上げる方式は見切れが出て廃止）。
+/// 中央にオーブと通話、右端に通話中だけ出る小さなパネルのアイコン。
+/// 位置は窓幅だけで決まるので（BarLayout）、要素の出し入れでも
+/// 通話の開始と終了でも中央は跳ねない。帯の地はページの背景色に
+/// 合わせ、ページの縦の区切り線は帯の中へ続きを描く。
 /// オーブ自体がミュートボタンになる。ボタンに文字は使わない。
-/// 合言葉とPC操作と管理者モードは設定の「操作」へ、緊急停止は
-/// トレイの右クリックへ下げた。日常的に触るものと、月に何回も
-/// 触らないものを同じ重さで並べると、下部が操作盤になってしまう。
+/// 再読み込みとセッションのトグルと歯車はタイトル帯の右側へ
+/// 寄せた（ミュートはオーブだけ）。合言葉とPC操作と管理者モードは設定の「操作」へ、緊急停止は
+/// トレイの右クリックが本籍（ジョブの間だけボタン列にも出る）。
 /// 下げた分の状態はタイトル帯の印で読む。
 /// 状態の1行はタイトル帯の真ん中に置く。デッキに置くと、出るたびに
 /// WebView の高さが変わって通話カードが跳ねるためだ。
@@ -46,21 +49,16 @@ public sealed partial class MainWindow : Window, IWindowPort
     readonly AuraButton _stopButton = new(BarLayout.StopSize, 17);
     readonly Border _adminChip = new();
     readonly AuraIcon _pcOffMark = new("monitor-off", 19);
-    // 下部の並びは窓幅だけで決まる（BarLayout）。バーは常に全幅
+    // 下部の並びは窓幅だけで決まる（BarLayout）。帯の地はページの
+    // 背景色に合わせる（ApplyPageColor）
     Grid? _bar;
+    Border? _stripHost;
     readonly List<ResizeGrip> _resizeGrips = new();
-    AuraButton? _gearButton, _orbButton, _panelButton;
-    AuraIcon? _gearIcon;
-    // 歯車の場所に縦2段で重ねる土台（上=セッションのトグル、下=歯車）。
-    // 歯車の位置と大きさは今まで通りページの列から読んで合わせる
-    Border? _gearStack;
+    AuraButton? _orbButton, _panelButton;
+    // タイトル帯の右側へ寄せた操作の絵（2026-12-24 作者）。
+    // 歯車と再読み込み。セッションはスイッチそのものを持つ
+    AuraIcon? _headGearIcon;
     Theme.Switch? _sessionSwitch;
-    // 確認中と開閉の途中は、描き直しでスイッチを状態へ戻さない
-    bool _sessionSwitchPending;
-    // 歯車のホバーの色。ページの明暗から決める薄い色（SyncPageLookAsync）。
-    // 塗りの形は RailHoverBrush が中央にベタ単色の円盤で作る（実物計測）
-    Color _railHoverColor = Theme.CPanel2;
-    double? _railIconCenterX;   // ページの左の列の中心。読めなければ既定の位置
     readonly AuraIcon _panelIcon = new("panel-left", 25);
     // 右の通話専用と共有する環境。同じ UserDataFolder なのでログインが残る
     CoreWebView2Environment? _webEnv;
@@ -98,12 +96,12 @@ public sealed partial class MainWindow : Window, IWindowPort
         root.ColumnDefinitions.Add(_leftColumn);
         root.ColumnDefinitions.Add(_rightColumn);
         root.RowDefinitions.Add(new RowDefinition());
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(73) });
 
         // 左はチャットの列で、通話でも触らない。普段はこの列が全幅、
-        // 通話中は残りの幅を受ける。下部は列の中に入れず、窓の
-        // 全幅で下に置く。列に入れると通話のたびにバー自体が縮んで、
-        // 中央が窓の真ん中から外れる（2026-12-20 作者の指摘）
+        // 通話中は残りの幅を受ける。ボタン列は列の中にも入れない。
+        // 通話のたびに列が縮んで中央が窓の真ん中から外れるためだ
+        // （2026-12-20 作者の指摘）。帯は窓の幅いっぱいの2行目に置く
         var leftPane = _leftPane;
         // WebView は角丸の枠に収める。WPF のクリップは HWND に効かないので、
         // 枠は後ろに置き、WebView 自体を窓リージョンで切る（AuraChrome）
@@ -118,10 +116,12 @@ public sealed partial class MainWindow : Window, IWindowPort
         webHost.Children.Add(webFrame);
         leftPane.Children.Add(webHost);
         root.Children.Add(leftPane);
-        var bar = BuildBar();
+        var deck = BuildBar();
         ApplyRailCache();
-        Grid.SetRow(bar, 1); Grid.SetColumnSpan(bar, 2);
-        root.Children.Add(bar);
+        _stripHost = new Border { Child = deck };
+        Grid.SetRow(_stripHost, 1);
+        Grid.SetColumnSpan(_stripHost, 2);
+        root.Children.Add(_stripHost);
 
         // 右の通話専用。幅0の列でも面自体は出しておく。畳んだ
         // WebView2 は実体が作られず、待機の読み込みが進まないためだ
@@ -208,109 +208,19 @@ public sealed partial class MainWindow : Window, IWindowPort
         BarPalette.Apply(BarColorCatalog.Resolve(S));
     }
 
-    /// <summary>
-    /// 歯車のホバーの塗り。muse.ai のサイドバーの実物を画素計測
-    /// した形（2026-12-22）: ボタン72×45に対して直径35の円盤が
-    /// 中央にベタ単色で付く。計測では円盤の中は単色 #28292B
-    /// （背景 #181819 の上）で、縁は約1pxで硬く、グラデーションは
-    /// 無かった。滲みを付けた前版は実物と質感が違ったので、単色の
-    /// 楕円を描く DrawingBrush にする。色は _railHoverColor（白の
-    /// 透過で持つ。実測の効きは背景の上で #28292B になる濃さ）で、
-    /// 寸法はホバーのたびに今の大きさで作り直す。
-    /// </summary>
-    Brush RailHoverBrush(double width, double height)
-    {
-        var d = BarLayout.HoverDiscDiameter(width, height);
-        if (d <= 0) return Brushes.Transparent;
-        var fill = new SolidColorBrush(_railHoverColor);
-        fill.Freeze();
-        var drawing = new GeometryDrawing(fill, null,
-            new EllipseGeometry(
-                new Point(width / 2, height / 2), d / 2, d / 2));
-        drawing.Freeze();
-        var b = new DrawingBrush(drawing)
-        {
-            Viewbox = new Rect(0, 0, width, height),
-            ViewboxUnits = BrushMappingMode.Absolute,
-            TileMode = TileMode.None,
-            Stretch = Stretch.Fill,
-        };
-        b.Freeze();
-        return b;
-    }
-
     UIElement BuildBar()
     {
         // オーブがミュート。硝子の箱は無い。
         // 仕切り線も無く、声の面だけだ。並びは BarLayout が窓幅だけで
-        // 決める。左端に歯車、中央にオーブと通話、右端にパネル。
-        // 通話かどうかで変わるのはパネルが出るかだけだ
-        var deck = new Grid { Height = 73 };   // 詰めたのは WebView との間だけ。下端との隙間は同じ
+        // 決める。中央にオーブと通話、右端にパネル。歯車とトグルは
+        // タイトル帯へ移した（BuildHeaderControls）。この deck が
+        // 窓の2行目の帯に入る
+        var deck = new Grid { Height = 73 };
         _bar = deck;
         deck.Children.Add(_voiceStrip);
         deck.SizeChanged += (_, _) => LayoutBar();
 
-        var gearIcon = new AuraIcon("gear", 23)
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        gearIcon.SetBrush(Theme.Dim);
-        // 両端の2つはオーブと同じ球の、ほぼ待機の姿。アイコンだけが
-        // 浮いていた前の形より押せることが分かるし、中央の3つとは
-        // 大きさと色の無さでちゃんと差が付く
-        // 歯車だけは球に乗せない（2026-12-22 作者）。上の muse.ai の
-        // 列のアイコンは素の線画で、球があると別の物に見える。
-        // ホバーも上の列に合わせる（2026-12-22 作者「サイドバーは円で
-        // グローが光るのに設定ボタンだけ四角で統一されてない」）。
-        // 実物の画素計測では、ホバーは直径35のベタ単色の円盤だった
-        // （滲みではない）。中央にその円盤を置く形で、塗りは
-        // RailHoverBrush が作る。位置と色と大きさはページから
-        // 読んで合わせる（SyncPageLookAsync）
-        var gear = new AuraButton(BarLayout.SideHit, 19, gearIcon, ownDisc: false);
-        gear.CornerRadius = new CornerRadius(
-            BarLayout.HoverRadius(gear.Width, gear.Height));
-        _gearIcon = gearIcon;
-        gear.MouseEnter += (_, _) => gear.Background =
-            RailHoverBrush(gear.Width, gear.Height);
-        gear.MouseLeave += (_, _) => gear.Background = Brushes.Transparent;
-        _gearButton = gear;
-        gear.MouseLeftButtonUp += (_, _) => OpenSettings();
-
-        // セッションのトグル（2026-12-22 作者）。歯車の場所に縦2段で
-        // 重ねる。文字のラベルは付けず、トグルスイッチだけ。オンと
-        // オフはトラックの色とノブの位置ではっきり違う。オンにする
-        // 時だけ確認ダイアログを出し、オフは即効。キャンセルしたら
-        // スイッチの見た目も元へ戻す
-        var sessionSwitch = new Theme.Switch { IsOn = _app.State.SessionOpen };
-        sessionSwitch.HorizontalAlignment = HorizontalAlignment.Center;
-        _sessionSwitch = sessionSwitch;
-        sessionSwitch.Changed += on =>
-        {
-            _sessionSwitchPending = true;
-            if (on)
-            {
-                if (!SessionConfirm.Show(this))
-                {
-                    sessionSwitch.IsOn = false;
-                    _sessionSwitchPending = false;
-                }
-                else _ = FinishSessionSwitchAsync(true);
-            }
-            else _ = FinishSessionSwitchAsync(false);
-        };
-        var stackRows = new Grid { Width = BarLayout.SideHit, Height = 73 };
-        stackRows.RowDefinitions.Add(new RowDefinition { Height = new GridLength(29) });
-        stackRows.RowDefinitions.Add(new RowDefinition());
-        sessionSwitch.VerticalAlignment = VerticalAlignment.Bottom;
-        stackRows.Children.Add(sessionSwitch);
-        gear.HorizontalAlignment = HorizontalAlignment.Center;
-        gear.VerticalAlignment = VerticalAlignment.Top;
-        Grid.SetRow(gear, 1);
-        stackRows.Children.Add(gear);
-        var gearStack = new Border { Child = stackRows, Width = BarLayout.SideHit, Height = 73 };
-        _gearStack = gearStack;
-        deck.Children.Add(gearStack);
+        BuildHeaderControls();
 
         // オーブ自体がミュートボタン。球は VoiceStrip が描くので、ここは
         // 透明な当たり判定だけ。マイクの絵は置かない（2026-12-22 作者）。
@@ -376,6 +286,58 @@ public sealed partial class MainWindow : Window, IWindowPort
 
         BuildTitleMarks();
         return deck;
+    }
+
+    /// <summary>
+    /// タイトル帯の右側の操作（2026-12-24 作者。下部バーの廃止で
+    /// 設定とトグルをヘッドへ寄せた）。左から再読み込み、セッション
+    /// のトグル、歯車（設定）。ラベルは付けない。再読み込みは左の
+    /// ページだけが対象で、エラー画面で止まった回を手で戻すための
+    /// 物（自動では繰り返さない）。ミュートは下のオーブだけにあり、
+    /// ヘッドには置かない（2026-12-24 作者「いらん」）。
+    /// セッションはオンの時だけ確認ダイアログを出し、オフは即効
+    /// （バーの歯車脇にあった頃と同じ決め）。
+    /// </summary>
+    void BuildHeaderControls()
+    {
+        var reloadIcon = new AuraIcon("reload", 17)
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        reloadIcon.SetBrush(Theme.Dim);
+        var reload = new AuraButton(34, 15, reloadIcon, ownDisc: false);
+        reload.MouseLeftButtonUp += (_, _) => _app.ReloadChatPage();
+        _frame.Controls.Children.Add(reload);
+
+        var sessionSwitch = new Theme.Switch
+        {
+            IsOn = _app.State.SessionOpen,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(8, 0, 0, 0),
+        };
+        _sessionSwitch = sessionSwitch;
+        sessionSwitch.Changed += on =>
+        {
+            if (on)
+            {
+                if (!SessionConfirm.Show(this)) sessionSwitch.IsOn = false;
+                else _ = _app.SetSessionAsync(true);
+            }
+            else _ = _app.SetSessionAsync(false);
+        };
+        _frame.Controls.Children.Add(sessionSwitch);
+
+        var gearIcon = new AuraIcon("gear", 17)
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        gearIcon.SetBrush(Theme.Dim);
+        _headGearIcon = gearIcon;
+        var gear = new AuraButton(34, 15, gearIcon, ownDisc: false);
+        gear.MouseLeftButtonUp += (_, _) => OpenSettings();
+        _frame.Controls.Children.Add(gear);
     }
 
     /// <summary>
@@ -462,7 +424,7 @@ public sealed partial class MainWindow : Window, IWindowPort
         var micOff = s.CallActive ? s.CallMuted == true : s.Muted;
         _voiceStrip.MicOff = micOff;
         _adminChip.Visibility = s.AdminMode ? Visibility.Visible : Visibility.Collapsed;
-        if (!_sessionSwitchPending && _sessionSwitch is not null && _sessionSwitch.IsOn != s.SessionOpen)
+        if (_sessionSwitch is not null && _sessionSwitch.IsOn != s.SessionOpen)
             _sessionSwitch.IsOn = s.SessionOpen;
         _pcOffMark.Visibility = s.PcOn ? Visibility.Collapsed : Visibility.Visible;
         _stopButton.Visibility = s.JobActive ? Visibility.Visible : Visibility.Collapsed;
@@ -470,16 +432,6 @@ public sealed partial class MainWindow : Window, IWindowPort
         RefreshDictation();   // ミュートと通話で押せない顔に変わる
         LayoutBar();   // パネルの出入りと塗り。位置自体は幅でしか変わらない
         UpdateAura();
-    }
-
-    async Task FinishSessionSwitchAsync(bool on)
-    {
-        try { await _app.SetSessionAsync(on); }
-        finally
-        {
-            _sessionSwitchPending = false;
-            RefreshBar();
-        }
     }
 
     /// <summary>トレイから。オンの時だけ確認を出す決めはメインウィンドウと同じ。</summary>
@@ -536,25 +488,24 @@ public sealed partial class MainWindow : Window, IWindowPort
             // 列の位置を読むのは、ページが描けた合図（AppPart.ChatPage）が
             // 来てから。描ける前に読むと必ず空振りする
             Log.Write($"startup timing: webview-ready ms={Environment.TickCount64 - _ctorT0} (window={loadedMs} env={envMs})");
-            // タイトル帯の色はページの実物から読む。見えている間だけ
-            // 数秒ごとに、色と姿の要約だけを軽く読み直す。テーマの切替と
-            // 一覧の開け閉めはこれで気付き、線の探索は変わった回だけ走る
+            // ページの姿の変化は、ページ側の見張り（LookWatchJs）が
+            // 変わった瞬間に知らせる。周期で見張ると、周期に当たった
+            // 回だけ綺麗に追従し、外れた回は遅れて違和感が出た
+            // （2026-12-24 作者）。タイマーは見張りが死んだ回への
+            // 保険として5秒に1回だけ残す
+            try { await core.AddScriptToExecuteOnDocumentCreatedAsync(LookWatchJs); }
+            catch (Exception ex) { Log.Write("look watch register: " + ex.Message); }
+            core.WebMessageReceived += OnLookWatchMessage;
             var titleTimer = new System.Windows.Threading.DispatcherTimer
-                { Interval = TimeSpan.FromSeconds(2) };
+                { Interval = TimeSpan.FromSeconds(5) };
             titleTimer.Tick += (_, _) => { _ = SyncPageLookAsync(scan: false, "tick"); };
             titleTimer.Start();
-            // ページが最後まで描けない回でも、設定とスイッチには触れるように
-            var gearTimer = new System.Windows.Threading.DispatcherTimer
-                { Interval = TimeSpan.FromSeconds(15) };
-            gearTimer.Tick += (_, _) => { gearTimer.Stop(); RevealGear(); };
-            gearTimer.Start();
             _app.OpenFirstPage();
         }
         catch (Exception ex)
         {
             Log.Write("webview2 unavailable: " + ex.Message);
             _app.NoteWebViewMissing();
-            RevealGear();
         }
     }
 
@@ -575,33 +526,22 @@ public sealed partial class MainWindow : Window, IWindowPort
     /// </summary>
     void ApplyRailCache()
     {
-        if (S.RailX <= 0) { if (_gearStack is not null) _gearStack.Visibility = Visibility.Collapsed; return; }
-        // 前の版は透明度を落として保存していて、薄い線が真っ白で残っている。
-        // その値だけは実物の濃さ（12%）へ読み替える
+        // 前回読めた線の位置だけを、起動直後の中央寄せへ最初から置く。
+        // ページの描画を待ってから置き直すと、ボタン列が1回描かれて
+        // からもう一度描き直される（2026-12-22 作者）。線の色と幅は
+        // バーへ続きを描いていた頃の名残で、今は描画に使わないが、
+        // 保存の形は変えずに残す
+        if (S.RailX <= 0) return;
         Color Pc(string v) => ColorConverter.ConvertFromString(v) is not Color c ? Colors.Transparent
             : c == Colors.White || c == Colors.Black ? Color.FromArgb(31, c.R, c.G, c.B) : c;
         try
         {
             _voiceStrip.RailLine = (S.RailX, Math.Max(1, S.RailW), Pc(S.RailColor));
             if (S.ListX > 0) _voiceStrip.ListLine = (S.ListX, Math.Max(1, S.ListW), Pc(S.ListColor));
-            if (S.RailIconCx > 0)
-            {
-                _railIconCenterX = S.RailIconCx; if (_gearIcon is not null && S.RailIconSize is > 12 and < 34) { var k = (S.RailIconSize + 1.8) / 21.7; _gearIcon.LayoutTransform = new System.Windows.Media.ScaleTransform(k, k); _gearIcon.SetStrokeThickness(1.9); }
-                _railXShown = _railXTarget = S.ListX > 0 ? S.ListX : S.RailX;
-                // 歯車の大きさと色も、上の列の実物（72×54、暗い側は白）で始める
-                if (_gearButton is not null) SizeGear(72, 54);
-                if (PersistedPageColor() is { } pc && !IsLight(pc)) _gearIcon?.SetBrush(Brushes.White);
-                LayoutBar();
-            }
+            _railXShown = _railXTarget = S.ListX > 0 ? S.ListX : S.RailX;
+            LayoutBar();
         }
-        catch { if (_gearStack is not null) _gearStack.Visibility = Visibility.Collapsed; }
-    }
-
-    /// <summary>初回だけ隠していた歯車とスイッチを出す。位置が分かった所か、
-    /// 分からないと決まった所で呼ぶ。</summary>
-    void RevealGear()
-    {
-        if (_gearStack is { Visibility: not Visibility.Visible }) _gearStack.Visibility = Visibility.Visible;
+        catch { /* 壊れた控えは捨てて、最初の読みで決め直す */ }
     }
 
     void OnChatPageChanged()
@@ -621,21 +561,10 @@ public sealed partial class MainWindow : Window, IWindowPort
             _railRetryTimer.Tick += (_, _) =>
             { _railRetryTimer!.Stop(); _ = SyncPageLookAsync(scan: true, "retry"); };
         }
-        // 描けた直後は列が後から出るので、細かく見て早く決める
-        _railRetryTimer.Interval = TimeSpan.FromMilliseconds(
-            Environment.TickCount64 - _settledAt < RailSyncGate.GraceMs ? 250 : 600);
+        // 追従感のため間隔は一律250ms。描けた直後も開閉の直後も、
+        // 間を置くと帯の線と色が遅れて見える（2026-12-24 作者）
+        _railRetryTimer.Interval = TimeSpan.FromMilliseconds(250);
         _railRetryTimer.Stop(); _railRetryTimer.Start();
-    }
-
-    void SizeGear(double width, double height)
-    {
-        if (_gearButton is null) return;
-        _gearButton.Width = width;
-        _gearButton.Height = height;
-        // 面の角丸も寸法に追従させる。ホバーの円の塗りは
-        // ホバーのたびに今の寸法で作り直す（RailHoverBrush）
-        // ので、そちらはここで触らなくても正円のまま保たれる
-        _gearButton.CornerRadius = new CornerRadius(BarLayout.HoverRadius(width, height));
     }
 
     static bool IsLight(Color c) => 0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B > 140;
@@ -653,18 +582,65 @@ public sealed partial class MainWindow : Window, IWindowPort
             return $"#{On(c.R, under.R):X2}{On(c.G, under.G):X2}{On(c.B, under.B):X2}";
         }
         var dirty = Math.Abs(S.RailX - r.Value.X) > 0.6 || Math.Abs(S.ListX - (l?.X ?? 0)) > 0.6
-            || Math.Abs(S.RailIconCx - (_railIconCenterX ?? 0)) > 0.6
             || S.RailColor != Cs(r.Value.Color) || (l is not null && S.ListColor != Cs(l.Value.Color));
         if (!dirty) return;
         _app.Edit(s =>
         {
             s.RailX = r.Value.X; s.RailW = r.Value.Width; s.RailColor = Cs(r.Value.Color);
             s.ListX = l?.X ?? 0; s.ListW = l?.Width ?? 0; s.ListColor = l is null ? "" : Cs(l.Value.Color);
-            s.RailIconCx = _railIconCenterX ?? 0;
         });
     }
 
     // 2秒ごとに読む分。色と、列や一覧の出入りが分かる要約だけ
+    // ページ側の見張り。文書の生成時に先入れされ、DOMの変化を
+    // MutationObserver で受けて、姿の要約（PageLookJs と同じ作り）が
+    // 変わったときだけ postMessage で知らせる。変化の途中でも
+    // 100ms ごとに要約を取り直すので、開閉のアニメーションの
+    // 途中経過も届き、帯が動きに連動する。変化が無ければ
+    // 何も送らないし、アプリ側の周期読みも走らない
+    const string LookWatchJs = """
+        (() => {
+          if (window.__wakeLookWatch) return;
+          window.__wakeLookWatch = true;
+          const opaque = c => c && !/rgba\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\)|transparent/.test(c);
+          const sig = () => {
+            let bg = '';
+            for (const el of [document.body, document.documentElement]) {
+              if (!el) continue;
+              const c = getComputedStyle(el).backgroundColor;
+              if (opaque(c)) { bg = c; break; }
+            }
+            const box = el => { const r = el.getBoundingClientRect();
+              return el.tagName + Math.round(r.left) + '+' + Math.round(r.width); };
+            const parts = [innerWidth, bg];
+            for (const el of [...document.querySelectorAll('nav,aside')].slice(0, 12)) parts.push(box(el));
+            const edge = document.elementFromPoint(4, innerHeight * 0.6);
+            if (edge) parts.push(box(edge));
+            return bg + '\n' + parts.join('|');
+          };
+          let last = '', timer = 0;
+          const check = () => {
+            timer = 0;
+            let s = '';
+            try { s = sig(); } catch { return; }
+            if (s === last) return;
+            last = s;
+            try { window.chrome.webview.postMessage('wake-look:' + s); } catch { }
+          };
+          const kick = () => { if (!timer) timer = setTimeout(check, 100); };
+          const start = () => {
+            if (!document.body || window.__wakeLookWatchOn) return;
+            window.__wakeLookWatchOn = true;
+            new MutationObserver(kick).observe(document.body,
+              { childList: true, subtree: true, attributes: true,
+                attributeFilter: ['class', 'style'] });
+            check();
+          };
+          if (document.body) start();
+          else document.addEventListener('DOMContentLoaded', start, { once: true });
+        })()
+        """;
+
     const string PageLookJs = """
         (() => {
           const opaque = c => c && !/rgba\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\)|transparent/.test(c);
@@ -806,6 +782,24 @@ public sealed partial class MainWindow : Window, IWindowPort
               break;
             }
           }
+          // 一覧の地の色。帯の左側をこの色で塗って、パネルが帯まで
+          // 続いて見えるようにするため（2026-12-24 作者）。線の
+          // すぐ左の点に居る要素から祖先をたどり、最初の不透明な
+          // 背景を取る。線の決め方（border / nav）に依らない
+          const bgAt = (x, y) => {
+            for (const el of document.elementsFromPoint(x, y)) {
+              for (let e = el; e && e !== document.documentElement; e = e.parentElement) {
+                const c = getComputedStyle(e).backgroundColor;
+                if (opaque(c)) return c;
+              }
+            }
+            return '';
+          };
+          let panelColor = '';
+          if (list) panelColor = bgAt(Math.max(0, list.x - 10), innerHeight / 2);
+          // 列（レール）の地の色。本文の地とは別色で、帯の左端は
+          // こちらに合わせないと帯だけ黒く浮く（2026-12-24 実機）
+          const railBg = col.length ? bgAt(iconCx, innerHeight * 0.6) : '';
           // 当たらなかった回に実機へ戻らずに割れるよう、列の右に
           // 居る物の要約を残す。本文も題名も入れない
           let diag = '';
@@ -828,7 +822,7 @@ public sealed partial class MainWindow : Window, IWindowPort
           }
           return JSON.stringify({ bg, railX: rail ? rail.x : 0,
             railW: rail ? rail.w : 0, railColor: rail ? rail.bc : '',
-            railHow: rail ? rail.how : '', listX: list ? list.x : 0, listW: list ? list.w : 0, listColor: list ? list.bc : '', listHow: list ? list.how : '', icons: col.length, diag,
+            railHow: rail ? rail.how : '', listX: list ? list.x : 0, listW: list ? list.w : 0, listColor: list ? list.bc : '', listHow: list ? list.how : '', panelColor, railBg, icons: col.length, diag,
             iconDiag: col.map(i => Math.round(i.cx) + '@' + Math.round(i.g.top)
               + ' svg' + i.g.width.toFixed(1) + ' glyph' + i.glyph.toFixed(1)
               + ' btn' + Math.round(i.r.width) + 'x' + Math.round(i.r.height)
@@ -839,6 +833,29 @@ public sealed partial class MainWindow : Window, IWindowPort
 
     async Task<JsonDocument> ReadPageAsync(string script) => JsonDocument.Parse(
         JsonSerializer.Deserialize<string>(await _web.CoreWebView2.ExecuteScriptAsync(script)) ?? "{}");
+
+    /// <summary>
+    /// ページ側の見張りからの知らせ。姿の要約が変わったときだけ
+    /// 届く。要約の作りは PageLookJs と同じで、門番（RailGate）が
+    /// そのまま使える。色はその場で当て、線の探索は門番が要ると
+    /// 言った回だけ走らせる。
+    /// </summary>
+    void OnLookWatchMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        try
+        {
+            var m = e.TryGetWebMessageAsString();
+            if (m is null || !m.StartsWith("wake-look:", StringComparison.Ordinal)) return;
+            var body = m["wake-look:".Length..];
+            var nl = body.IndexOf('\n');
+            if (nl < 0) return;
+            if (!_webReady || HiddenNow || !_shown.ChatSettled) return;
+            ApplyPageColor(body[..nl]);
+            if (_railGate.ShouldScan(body[(nl + 1)..]))
+                _ = SyncPageLookAsync(scan: true, "watch");
+        }
+        catch { /* 知らせの形が崩れた回は、保険の周期で拾う */ }
+    }
 
     /// <summary>
     /// ページの色と列の位置をバーへ合わせる。遷移中と読み直しの間は
@@ -904,43 +921,30 @@ public sealed partial class MainWindow : Window, IWindowPort
         }
         var railX = N("railX");
         var apply = _railGate.Judge(railX > 0, listLost: _voiceStrip.ListLine is not null && N("listX") <= 0,
-            N("vw"), Environment.TickCount64 - _settledAt);
+            N("vw"), Environment.TickCount64 - _settledAt, confirmed: reason == "watch");
         if (railX <= 0) _railMissed++;
         // 掴んで変えている間は続けて走るので残さない
         if (reason != "resize")
             Log.Write($"rail scan ({reason}): ms={ms} rail={railX:0.#} list={N("listX"):0.#} {(apply ? "applied" : "held")}");
         // 読めなかっただけの回は今の姿のまま置き、少し後に探し直す
         if (!apply) { RetryRailSoon(); return; }
-        // 縦の線と歯車の寄せ。列が無いと決まった回は線を消し、歯車は既定へ
+        // 縦の線の位置と色。帯の中へ続きを描く（VoiceStrip）。
+        // 列が無いと決まった回は消す。一覧の地の色は、一覧が
+        // 開いている回だけ帯の左側を塗るために持つ
         _voiceStrip.RailLine = railX > 0 && Parse(J("railColor")) is { } rc
             ? (railX, Math.Max(1, N("railW")), rc) : null;
         _voiceStrip.ListLine = N("listX") > 0 && Parse(J("listColor")) is { } lc
             ? (N("listX"), Math.Max(1, N("listW")), lc) : null;
-        _railIconCenterX = N("iconCx") > 0 ? N("iconCx") : null;
-        // 設定ボタン自体の大きさも上の列と揃える。列が無い回は
-        // 左端からの距離を保つ既定の位置と大きさに戻す
-        if (_gearButton is not null)
+        _voiceStrip.PanelColor = _voiceStrip.ListLine is not null
+            && Parse(J("panelColor")) is { } pc ? pc : null;
+        _voiceStrip.RailBg = Parse(J("railBg")) is { } rb ? rb : null;
+        // 姿が変わった回は、開閉のアニメーションの終わりを取り直す
+        // ために1回だけ追いかける。変わらなければ追わない
+        var nowState = $"{_voiceStrip.RailLine?.X:0.#}/{_voiceStrip.ListLine?.X:0.#}";
+        if (nowState != _railAppliedState)
         {
-            var gw = N("btnW") is > 24 and < 80 ? N("btnW") : BarLayout.SideHit;
-            var gh = N("btnH") is > 24 and < 80 ? N("btnH") : BarLayout.SideHit;
-            // 描き始めだけ2px高い回がある。その差で歯車を上下させない
-            if (Math.Abs(gw - _gearButton.Width) > 2 || Math.Abs(gh - _gearButton.Height) > 2)
-                SizeGear(gw, gh);
-        }
-        if (Parse(J("iconColor")) is { } ic && _gearIcon is not null)
-            _gearIcon.SetBrush(Theme.Frozen(ic));
-        if (_gearIcon is not null && N("iconSize") is > 12 and < 34)
-        {
-            // getBBox は線の太さを含まない。実機の画素では上の
-            // アイコンが18〜20px、歯車が16〜18pxで、大きさも
-            // 太さも少し足りていなかった（2026-12-22 作者）。
-            // 線の分を足した実寸へ合わせ、太さはページの
-            // stroke-width（塗りのアイコンでは0.07など当てに
-            // ならない）でなく画素で見た1.9を使う
-            _app.Edit(s => s.RailIconSize = N("iconSize"), save: false);
-            var k = (N("iconSize") + 1.8) / 21.7;
-            _gearIcon.LayoutTransform = new System.Windows.Media.ScaleTransform(k, k);
-            _gearIcon.SetStrokeThickness(1.9);
+            _railAppliedState = nowState;
+            RetryRailSoon();
         }
         // 線が当たっているかは絵の前提なので、姿が変わった回だけ残す。
         // 前は railX=0 のログが残っていたのに誰も見ていなかった
@@ -955,7 +959,6 @@ public sealed partial class MainWindow : Window, IWindowPort
             if (J("iconDiag").Length > 0) Log.Write("rail icons: " + J("iconDiag"));
         }
         SetRailX(_voiceStrip.ListLine?.X ?? _voiceStrip.RailLine?.X ?? 0); _voiceStrip.InvalidateVisual(); SaveRailCache();
-        RevealGear();
         if (railX > 0 && !_railFixedLogged)
         {
             _railFixedLogged = true;
@@ -985,27 +988,23 @@ public sealed partial class MainWindow : Window, IWindowPort
         if (S.PageColorHex != hex) _app.Edit(s => s.PageColorHex = hex);
         _frame.SetTitleColor(color);
         _pcOffMark.SetBrush(_frame.TitleDim);
-        // 下部バーも同じ色（2026-12-22 作者）。窓全体が1色の面で、
-        // 光るのはオーブだけになる。ボタンは暗い球のままなので
-        // 明るい背景でもアイコンごと読める
-        if (_bar is not null) _bar.Background = Theme.Frozen(color);
+        // ヘッドの操作の色もタイトル帯に合わせる。明るい背景では
+        // 暗い側の線にする（窓ボタンと同じ TitleDim の決め）
+        _headGearIcon?.SetBrush(_frame.TitleDim);
         // WebView2 が新しい面積を描くまでの下地。ここが炭色の
         // ままだと、速いリサイズで境目に炭色の帯が出る。通話の
-        // 面も同じページなので同じ色でいい
+        // 面も同じページなので同じ色でいい。下の帯の地も同じ色で、
+        // ページと帯が1枚の面に見えるようにする
         var drawing = System.Drawing.Color.FromArgb(color.R, color.G, color.B);
         _web.DefaultBackgroundColor = drawing;
         if (_callWeb is not null) _callWeb.DefaultBackgroundColor = drawing;
+        if (_stripHost is not null) _stripHost.Background = Theme.Frozen(color);
         _leftPane.Background = Theme.Frozen(color);
         _callPane.Background = Theme.Frozen(color);
         _voiceStrip.LightBackground = IsLight(color);
         ApplyBarColors();   // テーマが変わればバーの色もそのテーマの分へ
         RefreshBar();
         _voiceStrip.InvalidateVisual();
-        // 濃さは muse.ai 実物の画素計測に合わせる。暗い側は
-        // 背景 #181819 の上で #28292B になる濃さ（白の約7.5%）
-        _railHoverColor = _voiceStrip.LightBackground
-            ? Color.FromArgb(24, 0, 0, 0)
-            : Color.FromArgb(19, 255, 255, 255);
         _pageColorApplied = true;
         Log.Write($"title color #{color.R:X2}{color.G:X2}{color.B:X2} (from {from})");
     }
@@ -1015,6 +1014,7 @@ public sealed partial class MainWindow : Window, IWindowPort
     // 適用済み」という誤判定で適用が一度も走らない（上の注記）
     bool _pageColorApplied;
     string _railSig = "";
+    string _railAppliedState = "";
 
     public void ShowInFront()
     {
@@ -1027,6 +1027,7 @@ public sealed partial class MainWindow : Window, IWindowPort
     public bool InFront => IsVisible && IsActive && WindowState != WindowState.Minimized;
     bool HiddenNow => !IsVisible || WindowState == WindowState.Minimized;
     bool IWindowPort.Hidden => HiddenNow;
+    double IWindowPort.CallColumnWidth => _rightColumn.ActualWidth;
     // こちらが窓を出している最中。タスクバーからの復帰と見分ける
     bool _ourShow;
 

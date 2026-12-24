@@ -1,4 +1,4 @@
-namespace WakeMuse.Core;
+﻿namespace WakeMuse.Core;
 
 /// <summary>
 /// 復帰の瞬間に出す静止画（2026-12-22 作者採用）。隠れる前のページの
@@ -26,6 +26,20 @@ public sealed record RestoreFrame(byte[] Png, string Url, double Width, double H
     /// 絵は位置がずれて見えるので、ページ色の覆いへ落とす方が正直だ。</summary>
     public static bool SizeMatches(double w, double h, double frameW, double frameH) =>
         Math.Abs(w - frameW) <= 1.5 && Math.Abs(h - frameH) <= 1.5;
+
+    /// <summary>通話の面へ出す静止画の寸法照合。右のページは表示幅を
+    /// ズームで割った CSS 幅で描かれるので、全幅で撮った絵だけが
+    /// そのまま重なる。半幅の絵や、窓の大きさが違うときの絵は
+    /// 引き伸ばされて位置がずれるので出さない（ベタの覆いへ落とす）。
+    /// 差し替え先はアバターで、同じページ同士の重なりではないため、
+    /// 復帰の照合（SizeMatches）より少し緩くする。</summary>
+    public static bool CallPaneMatches(double frameW, double frameH, double cssW, double paneH)
+    {
+        if (cssW <= 0 || paneH <= 0) return false;
+        var tolW = Math.Max(10, cssW * 0.02);
+        var tolH = Math.Max(10, paneH * 0.02);
+        return Math.Abs(frameW - cssW) <= tolW && Math.Abs(frameH - paneH) <= tolH;
+    }
 
     /// <summary>起動の絵として残してよいか。起動で開くのはメインチャットだけ。</summary>
     public bool ForStartup => ChatUrl.IsMainChatUrl(Url);

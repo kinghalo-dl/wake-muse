@@ -17,8 +17,12 @@ internal sealed class SessionControl(FeatureContext f)
     {
         if (on)
         {
-            // 先に開く。PC操作の切り替えは途中で画面を描き直すので、
-            // その前に開いておかないと、スイッチが閉じた状態へ戻される
+            // 門を先に開ける。中継の用意（SetPcControlAsync の中の
+            // Refresh）が走るたびにトグルは SessionOpen を読み直す
+            // ので、門が後だと用意の間ずっとオフへ戻って見え、
+            // 用意が失敗した回は1回目のオンが丸ごと消えた
+            // （2026-12-24 実機）。中継が上がる前に門が開いていても、
+            // 命令は中継が無ければ届かないので害は無い
             f.Bridge.SetSessionOpen(true);
             if (!f.S.PcOn) await SetPcControlAsync(true);
         }

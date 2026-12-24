@@ -208,6 +208,40 @@ public static class CallStandby
 }
 
 /// <summary>
+/// 右にもう1枚置く「今見ているチャット」の温かいコピー（2026-12-23 作者案）。
+/// 右の待機は通話用が既定で、ボタンで今のページから始める回は、その場で
+/// 右を通話用から今のチャットへ移して読み直す分（実機で waitChat 約1.1秒）と、
+/// 読み終わってから通話ボタンが有効になるまでの分（同 約1.3秒）が乗っていた。
+/// 左の切り替えに追従して裏で同じチャットを読み込み済みにしておけば、
+/// 始める瞬間は読み込み済みの面へ切り替えるだけで済む。負担は WebView を
+/// 1枚余分に生かす分で、タブを1つ開く程度だ。
+///
+/// ここは判定だけ。追従の置き時間と、間に合っていない回の扱いはアプリ側が持つ。
+/// </summary>
+public static class CallMirror
+{
+    /// <summary>コピーが待機するチャット。左がチャットでない回は空（待機先なし）。</summary>
+    public static CallStandby.Target Decide(string? leftUrl)
+    {
+        var current = ChatUrl.ExtractChatId(leftUrl) ?? "";
+        return current.Length > 0 ? new CallStandby.Target(current, "mirror")
+            : new CallStandby.Target("", "");
+    }
+
+    public enum Page { Primary, Mirror }
+
+    /// <summary>
+    /// 通話をどちらの面で受けるか。通話用で始める回は今までどおり主の面
+    /// （待機が通話用に合わせてある）。今のページで始める回だけ、コピーが
+    /// そのチャットを持っている回はコピーの面へ行き、持っていない回は
+    /// 主の面で今までどおり遷移して始める（コピーの追従が間に合って
+    /// いない回を、始まらない理由にはしない）。
+    /// </summary>
+    public static Page ChoosePage(bool targetDedicated, bool mirrorHoldsTarget) =>
+        !targetDedicated && mirrorHoldsTarget ? Page.Mirror : Page.Primary;
+}
+
+/// <summary>
 /// 隠れている間に左のチャットも通話用へ移しておくかどうか
 /// （2026-12-22 作者決定）。左はずっとチャット、右が通話専用にした
 /// 結果、バックグラウンドからの通話では左が別のチャットのままで

@@ -39,6 +39,13 @@ internal sealed class CallSession(FeatureContext f)
     bool _cardLocked;
     string _timing = "";
     bool _avatarTimed;
+    long _showMs, _ensureMs, _waitChatMs, _readyMs, _armedMs, _phoneMs, _phoneWaitMs;
+    long _cardMs, _avatarMs, _revealMs, _coverMs;
+    int _reloadCount, _phoneScans;
+    string _standby = "", _reloadWhy = "", _revealReason = "", _traySnap = "";
+    string _source = "", _targetName = "";
+    double _scriptSumMs, _scriptMaxMs;
+    int _scriptN, _scriptBytes;
     int _watchGeneration;
     bool _cardFallback;
     int _cardFallbackPolls;
@@ -87,26 +94,44 @@ internal sealed class CallSession(FeatureContext f)
     async Task<bool> WaitForChatAsync(string chatId, int gen, int seconds, string retryUrl = "",
         bool timedReload = true)
     {
-        var deadline = Environment.TickCount64 + seconds * 1000L;
-        var lastTry = Environment.TickCount64;
+        var t0 = Environment.TickCount64;
+        var deadline = t0 + seconds * 1000L;
+        var lastTry = t0;
         var retries = 0;
+        var why = "";
         while (Environment.TickCount64 < deadline)
         {
-            if (gen != f.CallPage.NavGeneration) return false;   // 新しい遷移が引き取った
+            if (gen != f.CallPage.NavGeneration)
+            {
+                NoteWait(t0, retries, why);
+                return false;   // 新しい遷移が引き取った
+            }
             var p = await ProbeWithTimeoutAsync();
             if (p is not null && ChatUrl.MatchesChat(p.Url, chatId)
                 && p.Composer && p.Phone)
+            {
+                NoteWait(t0, retries, why);
                 return true;
-            if (retryUrl.Length > 0 && retries < 4
-                && (f.CallPage.NavFailed || timedReload && Environment.TickCount64 - lastTry > 6000))
+            }
+            if (retryUrl.Length > 0 && timedReload
+                && CallReadyPolicy.ShouldReload(Environment.TickCount64 - t0, retries, f.CallPage.NavFailed))
             {
                 retries++; lastTry = Environment.TickCount64; f.CallPage.ClearNavFailed();
-                Log.Write($"chat not drawn yet, reloading ({retries})");
+                why = f.CallPage.NavFailed ? "nav-failed" : "not-drawn";
+                Log.Write($"chat not drawn yet, reloading ({retries}) why={why} waitedMs={Environment.TickCount64 - t0}");
                 try { f.CallPage.Core!.Navigate(retryUrl); } catch { }
             }
             await Task.Delay(150);
         }
+        NoteWait(t0, retries, why);
         return false;
+    }
+
+    void NoteWait(long t0, int retries, string why)
+    {
+        _waitChatMs = Environment.TickCount64 - t0;
+        _reloadCount = retries;
+        _reloadWhy = why;
     }
 
     /// <summary>遷移の間に探査のJSがぶら下がっても、待ちの側は進める。</summary>
@@ -117,7 +142,7 @@ internal sealed class CallSession(FeatureContext f)
     }
     internal sealed record Probe(bool Card, string Diag, string Url, bool Phone, bool Composer,
         bool? CallMuted = null, string Presented = "", bool PresentedOk = false,
-        string Summary = "", bool? MediaLive = null);
+        string Summary = "", bool? MediaLive = null, string EndSearch = "");
 
     /// <summary>押す直前の探索結果を残す。失敗しても通話開始は止めない。</summary>
     async Task LogPhoneSearchAsync()
@@ -154,6 +179,7 @@ internal sealed class CallSession(FeatureContext f)
             var script = CallScript.Build(f.Defs.Json, action, 1, f.S.Muted,
                 Active || Starting,
                 _chatId.Length > 0 ? _chatId : f.S.CallChatId.Trim());
+            _scriptBytes = script.Length;
             var raw = await core.ExecuteScriptAsync(script);
             var inner = JsonSerializer.Deserialize<string>(raw) ?? "";
             if (inner.Length == 0) return new Probe(false, "", "", false, false);
@@ -172,7 +198,8 @@ internal sealed class CallSession(FeatureContext f)
                 r.TryGetProperty("summary", out var sm) ? sm.GetString() ?? "" : "",
                 r.TryGetProperty("mediaLive", out var ml)
                     && ml.ValueKind is JsonValueKind.True or JsonValueKind.False
-                    ? ml.GetBoolean() : null);
+                    ? ml.GetBoolean() : null,
+                r.TryGetProperty("endSearch", out var es) ? es.GetString() ?? "" : "");
         }
         catch (Exception ex) { return new Probe(false, ex.Message, "", false, false); }
     }
@@ -200,6 +227,7 @@ internal sealed class CallSession(FeatureContext f)
     /// </summary>
     public async Task EndAsync(string via)
     {
+        f.Window.HideCallFrame("end");
         ClosePane();
         // 隠してある公式の終了ボタンを押す分なので、拾えていたかを残す
         _endRequestedAt = Environment.TickCount64; _endRetries = 0;
@@ -223,7 +251,14 @@ internal sealed class CallSession(FeatureContext f)
     {
         if (f.S.Muted) { Log.Write($"call not started ({source}): muted"); return false; }
         if (Busy) { f.Parking.ShowForCall(); return false; }
+        var showFrom = Environment.TickCount64;
+        var traySnap = source == "tray-call"
+            ? CallStartLog.Tray(
+                ChatUrl.MatchesChat(f.CallPage.Core?.Source, f.S.CallChatId.Trim()),
+                f.Window.CallColumnWidth, f.Parking.Park.ToString())
+            : "";
         f.Parking.ShowForCall();
+        var showMs = Environment.TickCount64 - showFrom;
         if (!f.Chat.Ready) return false;
         var current = f.Chat.Url;
         // 入口で行き先が決まる（2026-12-22 夜の仕様変更）。声は通話用へ
@@ -235,10 +270,28 @@ internal sealed class CallSession(FeatureContext f)
             Log.Write("call not started: call chat not set");
             return false;
         }
+        // 今のページで始める回は、温かいコピーがそのチャットを持って
+        // いればコピーの面で受ける（2026-12-23）。遷移もボタンの
+        // 有効化も裏で済んでいるので、表の待ちが両方とも消える。
+        // トレイの記録は主の面で取る決まりなので、切り替えはその後だ
+        var mirrorHolds = !target.Dedicated && f.MirrorPage.Core is { } mirrorCore
+            && ChatUrl.MatchesChat(mirrorCore.Source, target.ChatId);
+        if (CallMirror.ChoosePage(target.Dedicated, mirrorHolds) == CallMirror.Page.Mirror)
+        {
+            f.SetActiveCallPage(f.MirrorPage);
+            f.Window.SetCallPaneActive(true);
+            Log.Write("call page: mirror (warm copy of the current chat)");
+        }
         _t0 = Environment.TickCount64;
         _cardLocked = false;
         _avatarTimed = false;
-        _timing = $"source={source} target={(target.Dedicated ? "dedicated" : "current")}";
+        _showMs = showMs; _ensureMs = 0; _waitChatMs = 0; _readyMs = 0; _armedMs = 0;
+        _phoneMs = 0; _phoneWaitMs = 0; _cardMs = 0; _avatarMs = 0; _revealMs = 0; _coverMs = 0;
+        _reloadCount = 0; _phoneScans = 0;
+        _standby = ""; _reloadWhy = ""; _revealReason = ""; _traySnap = traySnap;
+        _source = source; _targetName = target.Dedicated ? "dedicated" : "current";
+        _scriptSumMs = 0; _scriptMaxMs = 0; _scriptN = 0; _scriptBytes = 0;
+        _timing = $"source={source} target={_targetName}";
         _chatId = target.ChatId;
         _chatUrl = ChatUrl.MatchesChat(current, target.ChatId)
             ? current : ChatUrl.BuildThreadUrl(f.Defs.ThreadTemplate, target.ChatId);
@@ -247,6 +300,7 @@ internal sealed class CallSession(FeatureContext f)
         Starting = true; f.Refresh(); f.NoteWakeState();
         f.Standby.Stop();
         if (!await f.CallPage.EnsureAsync()) { await AbortStartAsync(); return false; }
+        _ensureMs = Environment.TickCount64 - _t0;
 
         // 動きは毎回同じだ。左のチャットが半分に縮んで、覆いの掛かった
         // 右が出る。右が行き先を持っている回はこのまま電話ボタンへ
@@ -256,11 +310,13 @@ internal sealed class CallSession(FeatureContext f)
         await f.CallPage.CoverAsync();
         OpenPane();
         f.Refresh();
+        f.Window.ShowCallFrame(_chatUrl);
         _ = f.Chat.ShowPhoneAsync(hide: true);
 
         var core = f.CallPage.Core!;
-        var loading = f.Standby.TakeLoading();
+        var loading = f.Standby.TakeLoading(f.CallPage);
         var hit = ChatUrl.MatchesChat(core.Source, target.ChatId);
+        _standby = hit ? (loading ? "loading" : "hit") : "miss";
         _timing += hit
             ? $" standby={(loading ? "loading" : "hit")} reload=0"
             : " standby=miss reload=1";
@@ -276,8 +332,11 @@ internal sealed class CallSession(FeatureContext f)
         {
             var gen = f.CallPage.NextNavGeneration();
             ready = await NavigateAndWaitAsync(_chatUrl, target.ChatId, gen, 40);
+            if (_reloadCount == 0) { _reloadCount = 1; _reloadWhy = "miss-nav"; }
+            else if (_reloadWhy.Length == 0) _reloadWhy = "miss-nav";
         }
-        _timing += $" readyMs={Environment.TickCount64 - _t0}";
+        _readyMs = Environment.TickCount64 - _t0;
+        _timing += $" readyMs={_readyMs}";
         if (!ready)
         {
             Log.Write("call: chat did not become ready (login or layout changed?) " + _timing);
@@ -293,7 +352,8 @@ internal sealed class CallSession(FeatureContext f)
             await AbortStartAsync();
             return false;
         }
-        _timing += $" armedMs={Environment.TickCount64 - _t0}";
+        _armedMs = Environment.TickCount64 - _t0;
+        _timing += $" armedMs={_armedMs}";
         await LogPhoneSearchAsync();
         var started = await ScriptAsync("start");
         var waitScan = 0;
@@ -308,7 +368,10 @@ internal sealed class CallSession(FeatureContext f)
             {
                 Log.Write(PhoneWait.Timeout(waitScan));
                 await LogPhoneSearchAsync();
-                _timing += $" phoneMs={Environment.TickCount64 - _t0}";
+                _phoneWaitMs = Environment.TickCount64 - waitFrom;
+                _phoneScans = waitScan;
+                _phoneMs = Environment.TickCount64 - _t0;
+                _timing += $" phoneMs={_phoneMs}";
                 Log.Write($"call start ({source}): {started.Diag} definitions={f.Defs.Version} " + _timing);
                 await AbortStartAsync();
                 return false;
@@ -319,7 +382,10 @@ internal sealed class CallSession(FeatureContext f)
         }
         if (waitScan > 0 && (started.Diag.Contains("phone clicked") || started.Diag.Contains("card already")))
             Log.Write(PhoneWait.Enabled(waitScan));
-        _timing += $" phoneMs={Environment.TickCount64 - _t0}";
+        _phoneWaitMs = waitScan > 0 ? Environment.TickCount64 - waitFrom : 0;
+        _phoneScans = waitScan;
+        _phoneMs = Environment.TickCount64 - _t0;
+        _timing += $" phoneMs={_phoneMs}";
         Log.Write($"call start ({source}): {started.Diag} definitions={f.Defs.Version} " + _timing);
         if (!started.Diag.Contains("phone clicked") && !started.Diag.Contains("card already"))
         {
@@ -330,6 +396,14 @@ internal sealed class CallSession(FeatureContext f)
         return true;
     }
 
+    /// <summary>通話で使った面を主へ戻す。待機の割り振りは主とコピーで固定だ。</summary>
+    void RestorePrimaryPage()
+    {
+        if (ReferenceEquals(f.CallPage, f.PrimaryPage)) return;
+        f.SetActiveCallPage(f.PrimaryPage);
+        f.Window.SetCallPaneActive(false);
+    }
+
     /// <summary>
     /// 通話が始まらなかった回。割った分を戻すだけで元の姿だ
     /// （左は今いるページのまま。次の呼び出しの仕方で決まる）。
@@ -338,10 +412,12 @@ internal sealed class CallSession(FeatureContext f)
     async Task AbortStartAsync()
     {
         Starting = false;
+        f.Window.HideCallFrame("abort");
         _endRequestedAt = 0; _endRetries = 0;
         ClosePane();
         _chatId = ""; _chatUrl = "";
         f.CallPage.EndNav();
+        RestorePrimaryPage();
         await f.Chat.ShowPhoneAsync(hide: false);
         f.Refresh(); f.NoteWakeState();
         f.Standby.Schedule(Standby.FollowDelayMs, "after-abort");
@@ -359,6 +435,8 @@ internal sealed class CallSession(FeatureContext f)
         // 残る形の後始末では、メディアと並ぶ終了の合図になる
         var sawEndOk = false; var endGone = 0;
         var lastDiag = "";
+        var lastEndSearch = "";
+        var endSearchPoll = 0;
         var startingSince = DateTime.UtcNow;
         // 覆いを外すのは、カードが出た瞬間ではなく、アバターだけの形に
         // なっていることを画面側が確かめた瞬間だ（規則は CallReveal）。
@@ -372,7 +450,11 @@ internal sealed class CallSession(FeatureContext f)
         {
         while (gen == _watchGeneration && Busy)
         {
+            var scriptFrom = Environment.TickCount64;
             var r = await ScriptAsync("apply");
+            var scriptMs = Environment.TickCount64 - scriptFrom;
+            _scriptSumMs += scriptMs; _scriptN++;
+            if (scriptMs > _scriptMaxMs) _scriptMaxMs = scriptMs;
             if (r.Card)
             {
                 // メディアの値は変わったときだけ残す。前回の直しは
@@ -453,17 +535,26 @@ internal sealed class CallSession(FeatureContext f)
                     f.Voice.ResetCall(); _muted = r.CallMuted;
                     VoiceRuntime.NoteCallState(true);
                     lastDiag = r.Diag;
-                    _timing += $" cardMs={Environment.TickCount64 - _t0}";
+                    _cardMs = Environment.TickCount64 - _t0;
+                    _timing += $" cardMs={_cardMs}";
                     Log.Write("call active (covered): " + r.Diag + " " + _timing);
                     f.Refresh(); f.NoteWakeState();
                 }
                 if (!_avatarTimed && r.Diag.Contains("mode=avatar"))
                 {
                     _avatarTimed = true;
-                    Log.Write($"call timing avatarMs={Environment.TickCount64 - _t0} " + _timing);
+                    _avatarMs = Environment.TickCount64 - _t0;
+                    Log.Write($"call timing avatarMs={_avatarMs} " + _timing);
                 }
                 if (!revealed)
                 {
+                    endSearchPoll++;
+                    if (r.EndSearch != lastEndSearch)
+                    {
+                        lastEndSearch = r.EndSearch;
+                        Log.Write(CallMeasureLog.EndSearch(endSearchPoll,
+                            Environment.TickCount64 - cardSince, r.EndSearch));
+                    }
                     var decision = CallReveal.Decide(r.Presented, r.PresentedOk,
                         Environment.TickCount64 - cardSince);
                     if (decision == CallReveal.Decision.Card)
@@ -477,15 +568,38 @@ internal sealed class CallSession(FeatureContext f)
                         Log.Write("call cover timeout, card display: " + r.Diag
                                 + " " + sum.Summary);
                         StateLog.Miss("call", "avatar-form", StateLog.Snapshot());
+                        _revealReason = r.Diag.Contains("no-end") || lastDiag.Contains("no-end")
+                            ? "grace-timeout-no-end" : "grace-timeout";
                     }
                     if (decision != CallReveal.Decision.Hold)
                     {
                         revealed = true;
+                        if (_revealReason.Length == 0)
+                            _revealReason = decision == CallReveal.Decision.Avatar
+                                ? (r.PresentedOk ? "avatar-ok" : "avatar")
+                                : "other";
                         f.CallPage.EndNav();
                         await f.CallPage.RemoveCoverAsync();
+                        f.Window.HideCallFrame("revealed");
+                        _coverMs = Environment.TickCount64 - cardSince;
+                        _revealMs = Environment.TickCount64 - _t0;
                         Log.Write($"call revealed {r.Presented} ok={r.PresentedOk} "
-                                + $"coverMs={Environment.TickCount64 - cardSince} "
-                                + $"revealMs={Environment.TickCount64 - _t0}");
+                                + $"coverMs={_coverMs} "
+                                + $"revealMs={_revealMs}");
+                        var callStillAt = f.Window.CallFrameShownAt;
+                        var callStill = callStillAt > 0 && callStillAt >= _t0;
+                        Log.Write(CallStartLog.Format(
+                            source: _source, target: _targetName,
+                            standby: _standby, reload: _reloadCount, reloadWhy: _reloadWhy,
+                            showMs: _showMs, ensureMs: _ensureMs, waitChatMs: _waitChatMs,
+                            readyMs: _readyMs, armedMs: _armedMs, phoneMs: _phoneMs,
+                            phoneWaitMs: _phoneWaitMs, phoneScans: _phoneScans,
+                            cardMs: _cardMs, avatarMs: _avatarMs, revealMs: _revealMs, coverMs: _coverMs,
+                            revealReason: _revealReason,
+                            scriptAvgMs: _scriptN > 0 ? _scriptSumMs / _scriptN : 0,
+                            scriptMaxMs: _scriptMaxMs, scriptBytes: _scriptBytes,
+                            tray: _traySnap,
+                            still: callStill, stillMs: callStill ? callStillAt - _t0 : 0));
                         StateLog.Note("call", "active-" + r.Presented,
                             $"coverMs={Environment.TickCount64 - cardSince}");
                         f.Refresh();
@@ -540,9 +654,11 @@ internal sealed class CallSession(FeatureContext f)
         // 戻る。空へ戻すと次の通話でまた読み直すことになる。待機先が
         // 違う回だけ、裏で少し置いてから移る
         await f.CallPage.CoverAsync();
+        RestorePrimaryPage();
         _chatId = ""; _chatUrl = "";
         await f.Chat.ShowPhoneAsync(hide: false);
         Log.Write("call ended");
+        f.Parking.ReturnAfterCall();
         f.Refresh(); f.NoteWakeState();
         f.Standby.Schedule(Standby.FollowDelayMs, "after-call");
         if (f.S.HideAfterCall) f.Window.HideToTray();

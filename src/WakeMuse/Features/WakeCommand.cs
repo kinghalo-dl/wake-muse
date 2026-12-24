@@ -52,7 +52,7 @@ internal sealed class WakeCommand(FeatureContext f)
         WakeWordListener wake, bool? useCallOverride = null, int probe = 0, bool skipJs = false)
     {
         var started = Environment.TickCount64;
-        if (f.S.VoiceChimeEnabled) WakeChime.PlayHeard(f.S.VoiceChimeVolumePercent);
+        if (f.S.VoiceChimeEnabled) WakeChime.PlayHeard(f.S.VoiceChimeVolumePercent, "command-heard");
         Busy = true;
         wake.SuppressCommands = true;
         f.Parking.ShowForCall();
@@ -63,7 +63,7 @@ internal sealed class WakeCommand(FeatureContext f)
         void Fail()
         {
             Busy = false; wake.SuppressCommands = false; f.Voice.SetCommandPhase(null);
-            if (f.S.VoiceChimeEnabled) WakeChime.PlayFailed(f.S.VoiceChimeVolumePercent);
+            if (f.S.VoiceChimeEnabled) WakeChime.PlayFailed(f.S.VoiceChimeVolumePercent, "command-failed");
             f.SetVoiceStatus("聞き取れませんでした");
             _ = Task.Run(async () =>
             {
