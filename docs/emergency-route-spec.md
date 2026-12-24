@@ -44,26 +44,31 @@
 
 ## 4. 使い方
 
-Muse 用の資格情報で認証し、`muse_emergency` にレコードを作ります。
+同梱の `setup/muse_bridge.py` の `emergency` で呼びます。資格情報は本道と同じ環境変数です。
 
-```json
-POST /api/collections/muse_emergency/records
-{"action": "emergency_stop", "status": "pending", "payload": "{\"foldGraceSec\": 10}"}
+```bash
+python3 muse_bridge.py emergency status
+python3 muse_bridge.py emergency log [--id <実行ID>] [--max-chars 4000]
+python3 muse_bridge.py emergency job_cancel --id <実行ID>
+python3 muse_bridge.py emergency emergency_stop [--fold-grace 10]
+python3 muse_bridge.py emergency restart
 ```
 
-`status` は必ず `pending` で作ります（それ以外はルールで弾かれます）。アプリが処理すると `running` を経て `done` か `failed` になり、`stdout`（人向けの要約）、`stderr`（失敗の理由）、`exit_code`、`result`（JSON の詳細）が書き戻されます。
+結果は `status`、`stdout`（人向けの要約）、`stderr`（失敗の理由）、`exit_code`、`result`（JSON の詳細）で返り、`done` なら終了コード0です。待つ上限は `--timeout`（既定60秒）です。時間切れで `pending` のまま残ったときは、アプリが拾っていません。
 
-`payload` は JSON の文字列で、全部省略できます。
+道具を使わずに置く場合は、`muse_emergency` に `{"action": "<操作>", "status": "pending", "payload": "<JSON の文字列>"}` でレコードを作ります。`status` は必ず `pending` で作ります（それ以外はルールで弾かれます）。アプリが処理すると `running` を経て `done` か `failed` になります。
 
-| 欄 | 使う操作 | 既定 | 意味 |
-|---|---|---|---|
-| `id` | `log`、`job_cancel` | 無し | 対象の実行のID |
-| `maxChars` | `log` | 4000 | 返すログの最大文字数 |
-| `foldGraceSec` | `job_cancel`、`emergency_stop`、`restart` | 10 | 打ち切ってから畳むまで待つ秒数 |
-| `waitIndefinitely` | 同上 | false | 畳むまで待ち続ける |
-| `relayTimeoutSec` | 同上 | 5 | 打ち切った命令の状態を中継へ書く上限 |
-| `proceedEvenIfNotFolded` | `restart` | true | 畳めない命令があっても再起動へ進む |
-| `validForSec` | 全部 | 300 | 置いてから何秒過ぎたら実行しないか。0 で無制限 |
+`payload` の欄は全部省略できます。道具は、指定した分だけを送ります。
+
+| 欄 | 道具の指定 | 使う操作 | 既定 | 意味 |
+|---|---|---|---|---|
+| `id` | `--id` | `log`、`job_cancel` | 無し | 対象の実行のID |
+| `maxChars` | `--max-chars` | `log` | 4000 | 返すログの最大文字数 |
+| `foldGraceSec` | `--fold-grace` | `job_cancel`、`emergency_stop`、`restart` | 10 | 打ち切ってから畳むまで待つ秒数 |
+| `waitIndefinitely` | 無し | 同上 | false | 畳むまで待ち続ける |
+| `relayTimeoutSec` | 無し | 同上 | 5 | 打ち切った命令の状態を中継へ書く上限 |
+| `proceedEvenIfNotFolded` | 無し | `restart` | true | 畳めない命令があっても再起動へ進む |
+| `validForSec` | `--valid-for` | 全部 | 300 | 置いてから何秒過ぎたら実行しないか。0 で無制限 |
 
 非常用だけは有効期限の既定（5分）を持ちます。何時間も前の緊急停止が、再接続の瞬間に今の作業を落とす形を避けるためです。期限を過ぎた分は `expired` で返ります。
 

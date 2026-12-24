@@ -271,7 +271,11 @@ python3 muse_bridge.py status
 python3 muse_bridge.py capture --payload '{"target":"rect","x":0,"y":0,"w":1280,"h":720,"maxWidth":1280,"format":"jpeg"}' --out shot.jpg
 python3 muse_bridge.py uia --payload '{"maxDepth":6,"maxElements":150}'
 python3 muse_bridge.py shell --command 'Get-ChildItem' --purpose '作業フォルダの中身を見る'
+python3 muse_bridge.py emergency status            # 詰まったとき。何がどれだけ動いているか
+python3 muse_bridge.py emergency emergency_stop    # 実行中の打ち切りと待機中の全破棄
 ```
+
+`emergency` は本道とは別の非常用経路です（`status` / `log` / `job_cancel` / `emergency_stop` / `restart`）。命令が返ってこないときに使い、普段の作業には使いません。
 
 常駐リスナーが要るのは、PC側からあなたへ能動的に知らせたい場合だけです。コマンドの往復だけなら、この道具で足ります（置いて、結果を待つだけなので）。リスナーを置く場合は PocketBase の realtime（SSE）を購読し、落ちたら再起動する形にしてください。プロセスは落ちるものだと思ってください。アプリが終了している間は中継も公開も無いので、接続できないことは異常ではありません。
 
@@ -505,7 +509,7 @@ update    : @request.auth.role = "app"
 - **ハートビートが無い** — アプリが起動していないか、設定のURL・資格情報が違います。URLが `http://127.0.0.1:<port>` で、資格情報が `role=app` の方か確かめてください。
 - **401／403／400** — `muse_users` の資格情報、`role`、APIルールを確認します。スーパーユーザーでは認証できません。コマンドの作成が400なら、appの資格情報を使っているか、`status` が pending ではありません。
 - **添付ファイルが404** — protected なファイルに Authorization ヘッダだけで取りに行っています。`POST /api/files/token` のトークンを `?token=` で渡してください。
-- **コマンドが pending のまま** — アプリが止まっているか、PC操作のトグルがオフか、長い作業の後ろに並んでいます。動詞は別のレーンなので、動詞まで止まっているならアプリ側を見てください。詰まったときは本道に積み増さず、非常用の状態確認から進めます。呼び方と定型手順は [非常用経路と緊急停止](emergency-route-spec.md) の「4. 使い方」です。
+- **コマンドが pending のまま** — アプリが止まっているか、PC操作のトグルがオフか、長い作業の後ろに並んでいます。動詞は別のレーンなので、動詞まで止まっているならアプリ側を見てください。詰まったときは本道に積み増さず、`muse_bridge.py emergency status` から進めます。定型手順は [非常用経路と緊急停止](emergency-route-spec.md) の「4. 使い方」です。
 - **作業場所が未決定** — アプリは止めてくれません。台帳の `work_scope` が空なら、作業を始める前に利用者に1つ聞いてください。
 - **blocked** — 管理者モードの外で昇格を頼んだか、理由が `scope_denied:` なら「触ってよい範囲」の外です。後者は理由に今許可されている範囲まで入っているので、それを利用者に伝えて止まってください。設定を書き換えたり、別の経路で回り込んだりしないでください。
 - **通話ボタンが見つからない** — muse.ai の画面が変わった可能性があります。ログの定義の版を確認し、`definitions/ui-definitions.json` の更新で直せるか見てください。アプリの更新は要らないはずです。

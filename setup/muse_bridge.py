@@ -11,6 +11,11 @@
 撮影、入力といった通常のPC作業の口で、始める前の確認を通してから使う。
 アプリは範囲を強制しないので、作業場所の矩形やパスは台帳から解決して渡す。
 普通の命令には --timeout で期限を付け、長いと分かっているものだけ長くする。
+
+命令が返ってこないときは、本道に積み増さず非常用経路を使う
+（docs/emergency-route-spec.md）。
+    python3 muse_bridge.py emergency status
+    python3 muse_bridge.py emergency emergency_stop
 """
 import argparse, json, os, sys, time, urllib.request, urllib.error, mimetypes, uuid
 
@@ -54,9 +59,60 @@ def multipart(fields, file_field=None, file_path=None):
     out += f"--{boundary}--\r\n".encode()
     return out, f"multipart/form-data; boundary={boundary}"
 
+EMERGENCY_ACTIONS = ["status", "log", "job_cancel", "emergency_stop", "restart"]
+
+def emergency(argv):
+    """本道とは別の muse_emergency へ置いて、結果を待つ。"""
+    ap = argparse.ArgumentParser(prog="muse_bridge.py emergency")
+    ap.add_argument("action", choices=EMERGENCY_ACTIONS)
+    ap.add_argument("--id", help="log / job_cancel の対象の実行ID")
+    ap.add_argument("--max-chars", type=int, help="log で返す最大文字数")
+    ap.add_argument("--fold-grace", type=float, help="打ち切ってから畳むまで待つ秒数")
+    ap.add_argument("--valid-for", type=float, help="置いてから何秒過ぎたら実行しないか。0 で無制限")
+    ap.add_argument("--timeout", type=int, default=60)
+    a = ap.parse_args(argv)
+    if a.action == "job_cancel" and not a.id:
+        raise SystemExit("job_cancel には --id が要ります")
+    # 指定しなかった欄は送らない。アプリ側の既定（有効期限5分、猶予10秒）を効かせるため
+    payload = {k: v for k, v in (("id", a.id), ("maxChars", a.max_chars),
+                                 ("foldGraceSec", a.fold_grace), ("validForSec", a.valid_for))
+               if v is not None}
+    token = auth()
+    record = request("POST", "/api/collections/muse_emergency/records", token,
+                     {"action": a.action, "status": "pending",
+                      "payload": json.dumps(payload) if payload else ""})
+    rid = record["id"]
+    deadline = time.time() + a.timeout
+    while time.time() < deadline:
+        time.sleep(1)
+        record = request("GET", f"/api/collections/muse_emergency/records/{rid}", token)
+        if record.get("status") not in ("pending", "running"):
+            break
+    else:
+        if record.get("status") == "pending":
+            raise SystemExit(f"タイムアウト。非常用 {rid} はアプリに拾われていません。"
+                             "PC操作のトグルがオフか、アプリが止まっている可能性があります。"
+                             "利用者にトレイの「緊急停止」かアプリの再起動を頼んでください")
+        raise SystemExit(f"タイムアウト。非常用 {rid} は running のままです。status で様子を見てください")
+
+    result = record.get("result")
+    try:
+        result = json.loads(result) if result else None
+    except ValueError:
+        pass
+    print(json.dumps({"id": rid, "action": a.action, "status": record.get("status"),
+                      "exit_code": record.get("exit_code"), "stdout": record.get("stdout"),
+                      "stderr": record.get("stderr"), "result": result},
+                     ensure_ascii=False, indent=2))
+    if a.action == "restart" and record.get("status") == "done":
+        print("再起動します。status でハートビートが戻るのを待ってください", file=sys.stderr)
+    sys.exit(0 if record.get("status") == "done" else 1)
+
 def main():
+    if sys.argv[1:2] == ["emergency"]:
+        return emergency(sys.argv[2:])
     ap = argparse.ArgumentParser()
-    ap.add_argument("kind", choices=["shell", "capture", "input", "uia", "file", "verb", "status"])
+    ap.add_argument("kind", choices=["shell", "capture", "input", "uia", "file", "verb", "status", "emergency"])
     ap.add_argument("--command", default="")
     ap.add_argument("--payload", default="")
     ap.add_argument("--cwd", default="")
