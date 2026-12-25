@@ -33,7 +33,6 @@ public sealed partial class MainWindow
     readonly CallLayout _callLayout = new();
     double _callOuterW, _callOuterH;
     double _sizeLogW, _sizeLogH;
-    bool _appSizing;
     // 通話の開始から終了まで。開始中も含む（割るのは開始の瞬間）
     bool _callLayoutEngaged;
     // 右の面は2枚（主と、今見ているチャットのコピー）。_callWeb は
@@ -97,16 +96,14 @@ public sealed partial class MainWindow
 
     void ApplyAppGeometry(double left, double top, double width, double height)
     {
-        _appSizing = true;
-        try { Left = left; Top = top; Width = width; Height = height; }
-        finally { _appSizing = false; }
+        Left = left; Top = top; Width = width; Height = height;
     }
 
     void NoteCallOuterTransition(string when, double beforeW, double beforeH)
     {
         var (w, h) = OuterNow();
         if (!CallInvariants.CallTransitionKeepsOuter(beforeW, beforeH, w, h))
-            Log.Write(CallMeasureLog.OuterTransition(when, "app", beforeW, beforeH, w, h));
+            Log.Write($"call window size changed {when} {beforeW:0}x{beforeH:0} -> {w:0}x{h:0} source=app");
         _callOuterW = w;
         _callOuterH = h;
         _sizeLogW = w;
@@ -118,7 +115,7 @@ public sealed partial class MainWindow
         HideRestoreFrame("call-layout");
         var (beforeW, beforeH) = OuterNow();
         if (CallInvariants.SizeChangedBetweenCalls(_callOuterW, _callOuterH, beforeW, beforeH))
-            Log.Write(CallMeasureLog.BetweenCalls(_callOuterW, _callOuterH, beforeW, beforeH));
+            Log.Write($"call window size between-calls {_callOuterW:0}x{_callOuterH:0} -> {beforeW:0}x{beforeH:0} source=between-calls");
         _callLayoutEngaged = true;
         var w = WindowWidthNow();
         var plan = _callLayout.Begin(w);
@@ -242,9 +239,6 @@ public sealed partial class MainWindow
     void OnWindowSizeChanged(object? sender, SizeChangedEventArgs e)
     {
         var (nowW, nowH) = OuterNow();
-        if (_sizeLogW > 0 && !CallInvariants.OuterSizeUnchanged(_sizeLogW, _sizeLogH, nowW, nowH))
-            Log.Write(CallMeasureLog.WindowSize(_appSizing ? "app" : "user",
-                _sizeLogW, _sizeLogH, nowW, nowH, _callLayoutEngaged));
         _sizeLogW = nowW;
         _sizeLogH = nowH;
         _layoutTimer?.Stop(); _layoutDone = null;   // 掴んでいる間は即時が正解

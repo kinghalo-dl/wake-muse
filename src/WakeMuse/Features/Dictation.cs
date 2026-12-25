@@ -67,7 +67,6 @@ internal sealed class Dictation(FeatureContext f)
             f.VoiceStatus = "";
         // 共通の受け口は変化した瞬間だけ書く。固まった回に、どの状態の
         // まま何msいたかがログで読める
-        StateLog.Note("dictation", state.ToString().ToLowerInvariant());
         f.Raise(AppPart.Dictation);
         // 録音の開始で合言葉を止め、終わったら戻す（WakeControl が判定する）
         f.NoteWakeState();
@@ -247,7 +246,6 @@ internal sealed class Dictation(FeatureContext f)
     void KeepRecording(int gen, string why, string summary)
     {
         Log.Write($"dictation {why}: recording may remain, back to recording {summary}");
-        StateLog.Miss("dictation", why, StateLog.Snapshot());
         if (gen != _generation) return;
         Set(DictationState.Recording);
         f.SetVoiceStatus(StuckStatus);

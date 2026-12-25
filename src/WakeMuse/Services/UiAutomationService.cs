@@ -101,15 +101,10 @@ public static class UiAutomationService
         if (root is null) return null;
         // 探す側も上限付き。waitElement はこの走査を繰り返すので、1回が
         // 分単位になると待ちの期限も緊急停止も走査の終わりまで効かない。
-        // 上限で打ち切った回は「無い」ではなく「歩き切れなかった」ので、
-        // ログにだけ残す（呼ぶ側の形は今までどおり null）
+        // 上限で打ち切った回も、呼ぶ側の形は今までどおり null を返す
         var budget = new UiWalkBudget(UiWalkBudget.FindMaxVisited, UiWalkBudget.FindTimeoutMs,
             () => Environment.TickCount64);
         var found = Find(root, 0, 8, nameContains, automationId, budget);
-        if (found is null && budget.TruncatedBy is { } why)
-            StateLog.Miss("uia", "find-" + why,
-                $"visited={budget.Visited} ms={budget.ElapsedMs}");
-        else if (found is not null) StateLog.Found("uia");
         if (found is null) return null;
         try
         {

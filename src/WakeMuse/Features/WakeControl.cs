@@ -91,14 +91,12 @@ internal sealed class WakeControl
         // 破棄する。ミュートのたびにモデルまで降ろすと、解除のたびに
         // 94MBの読み込み直しが入って聞き取りが戻るまで待たされる。
         // 両方立っている回はオフの方が勝つ（使わないものを残さない）。
-        // 聞き取りの状態は変化した回だけログに残す（StateLog）。ここは
-        // 何回呼ばれても同じ状態なら書かれないので、呼ぶ側で間引かない
         if (!f.S.WakeEnabled)
-        { StateLog.Note("wake", "disabled"); Listener.Stop(unloadModel: true, "disabled"); return; }
+        { Listener.Stop(unloadModel: true, "disabled"); return; }
         if (f.S.Muted)
-        { StateLog.Note("wake", "muted"); Listener.Stop(unloadModel: false, "muted"); return; }
+        { Listener.Stop(unloadModel: false, "muted"); return; }
         if (f.CallBusy)
-        { StateLog.Note("wake", "in-call"); Listener.Stop(unloadModel: false, "in call"); return; }
+        { Listener.Stop(unloadModel: false, "in call"); return; }
         // 音声入力の間は検出だけ止める。録音中に「ミューズ」と言ったら
         // 通話が始まる形を避けるのが目的で、範囲は録音中だけでなく
         // 送信待ちまで含める（DictationRules.SuppressesWakeWord）。
@@ -110,14 +108,12 @@ internal sealed class WakeControl
         // の間にわざわざ起こさず終わってから起こす
         if (f.Dictation.SuppressesWakeWord)
         {
-            StateLog.Note("wake", "suspended-dictation");
             Listener.SetSuspended(true);
             return;
         }
         Listener.SetSuspended(false);
         // 声の命令を録っている最中に止めると、自分の録音を止めることになる
-        if (Listener.RecordingCommand) { StateLog.Note("wake", "recording-command"); return; }
-        StateLog.Note("wake", "listening");
+        if (Listener.RecordingCommand) { return; }
         Listener.Start(new WakeWordListener.WakeOptions(
             new[] { "ミューズ", "ミュー ズ" },
             new[] { "ニュース", "ヒューズ", "アミューズ", "ミューズリー", "ミュージック",

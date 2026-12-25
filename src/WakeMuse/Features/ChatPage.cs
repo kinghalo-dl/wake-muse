@@ -293,8 +293,6 @@ internal sealed class ChatPage(FeatureContext f)
                 + $"attempt={_blankPage.Attempts}/{BlankPagePolicy.MaxAttempts} "
                 + (delay is null ? _blankPage.GaveUp ? "gave up" : "call busy, not counted"
                                  : $"auto reload in {delay.Value.TotalSeconds:0}s"));
-        StateLog.Note("nav", _blankPage.GaveUp ? "blank-gave-up" : "blank",
-            $"attempt={_blankPage.Attempts} text={text} els={els}");
         if (delay is null)
         {
             if (_blankPage.GaveUp) f.SetVoiceStatus("ページが描けませんでした");
@@ -367,23 +365,6 @@ internal sealed class ChatPage(FeatureContext f)
     /// つもりで触ると通話が切れるためで、普段のチャットでは公式の
     /// まま出す。失敗してもチャット自体は壊れない。
     /// </summary>
-    /// <summary>通話開始の直前に、左ページの電話ボタン探索を記録する。探索は変えない。</summary>
-    public async Task<string> PhoneSearchJsonAsync()
-    {
-        if (!Ready) return "";
-        try
-        {
-            var raw = await _core!.ExecuteScriptAsync(
-                CallScript.Build(f.Defs.Json, "phone-log", _zoom(), muted: false, guard: false, chatId: ""));
-            return JsonSerializer.Deserialize<string>(raw) ?? "";
-        }
-        catch (Exception ex)
-        {
-            Log.Write("chat phone search: " + ex.Message);
-            return "";
-        }
-    }
-
     public async Task ShowPhoneAsync(bool hide)
     {
         if (!Ready) return;

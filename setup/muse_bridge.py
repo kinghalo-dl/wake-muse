@@ -23,6 +23,7 @@ BASE = os.environ.get("WAKE_MUSE_URL", "").rstrip("/")
 
 def request(method, path, token=None, body=None, raw=False, content_type="application/json"):
     req = urllib.request.Request(BASE + path, method=method)
+    req.add_header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
     if token:
         req.add_header("Authorization", token)
     data = None

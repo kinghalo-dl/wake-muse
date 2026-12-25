@@ -78,7 +78,6 @@ public static class WakeChime
         string name = "call", string source = "unknown")
     {
         if (volumePercent <= 0) return;
-        Log.Write(WakeMuse.Core.CallMeasureLog.Chime(name, source, volumePercent));
         // 検出のスレッドを止めない。初回と開き直しの回だけ、デバイスを
         // 開く数十ミリ秒を裏で払う。普段は開いているバッファへ入れるだけだ
         _ = Task.Run(() =>

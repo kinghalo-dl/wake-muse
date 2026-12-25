@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using WakeMuse.Core;
 
 var failed = 0; var total = 0;
@@ -749,39 +749,6 @@ var fresh2 = new UiWalkBudget(4000, 8000, () => clock);
 Check("歩き切れた回に印は付かない", fresh2.TryVisit() && fresh2.TruncatedBy is null);
 Check("変な上限でも1つは歩ける", new UiWalkBudget(0, 0, () => 0L).MaxVisited == 1);
 
-// ── 状態遷移のログ ── 監視の周期から毎回呼んでも、変化した回だけ
-var states = new TransitionLog();
-Check("最初の状態は1行", states.Note("call", "starting", 0) == "state call: starting");
-Check("同じ状態の間は何も書かない",
-    Enumerable.Range(1, 100).All(i => states.Note("call", "starting", i * 150) is null));
-Check("変化した回に前の滞在時間が付く",
-    states.Note("call", "active", 3000, "cardMs=2900")
-    == "state call: starting -> active (after 3000ms) cardMs=2900");
-Check("経路ごとに別々に数える",
-    states.Note("dictation", "idle", 3100) == "state dictation: idle"
-    && states.Note("call", "active", 3200) is null);
-Check("空振りは最初だけ書く",
-    states.Miss("call", "phone-button", 4000, "candidates=0") == "miss call: phone-button candidates=0"
-    && Enumerable.Range(1, 20).All(i => states.Miss("call", "phone-button", 4000 + i * 150) is null));
-Check("見つかった回に回数と所要が付く",
-    states.Found("call", 7000) == "found call: phone-button misses=21 for=3000ms");
-Check("空振りが無かった回は何も書かない", states.Found("call", 7100) is null);
-states.Miss("nav", "composer", 8000);
-var switched = states.Miss("nav", "phone", 9000) ?? "";
-Check("別の空振りへ移った回は前を畳んでから書く",
-    switched.StartsWith("miss-end nav: composer") && switched.Contains("\nmiss nav: phone"));
-Check("全部の経路を1行で読める",
-    states.Snapshot() == "call=active dictation=idle nav=-!phonex1");
-Check("要約の改行は畳む",
-    new TransitionLog().Note("call", "x", 0, "a\nb\r\n  c") == "state call: x a b c");
-Check("長い要約は切る", (new TransitionLog().Note("call", "x", 0, new string('あ', 500)) ?? "").Length < 200);
-Check("空の申告は書かない",
-    states.Note("", "active", 0) is null && states.Note("call", "", 0) is null
-    && states.Miss("call", "", 0) is null);
-Check("時刻が戻っても負の滞在時間にならない",
-    (new TransitionLog() is var back && back.Note("call", "a", 5000) is not null
-     ? back.Note("call", "b", 1000) : null) == "state call: a -> b (after 0ms)");
-
 // ── バーの色（2026-12-22）── 既定は今の色、使い手が変える。1組だけ
 // （テーマ分けはしない）。欠けたキーと壊れた値は既定へ落ちる
 Check("色の目録は表の18項目", BarColorCatalog.Entries.Count == 18);
@@ -909,46 +876,11 @@ Check("出し直しは1回だけ", slow.Take() && !slow.Take() && !slow.ShouldWa
 slow.OnSuccess();
 Check("読めた後はまた1回使える", slow.ShouldWatch("https://muse.ai/", false) && slow.Take());
 
-// 電話ボタン探索の記録。整形だけで、探索の条件はここでは見ない
-var phoneLog = PhoneSearchLog.Format("right",
-    """
-    {"w":940,"h":800,"picked":{"label":"通話","top":14,"left":860,"w":36,"h":36,"off":false,"score":1145,"parts":"label:1000,square:40,right:105"},
-     "cands":[{"label":"通話","top":14,"left":860,"w":36,"h":36,"off":false,"score":1145,"parts":"label:1000,square:40,right:105"}],
-     "rejected":[{"label":"通話","top":220,"left":10,"w":36,"h":36,"off":false,"score":900,"parts":"label:1000","why":"top"}]}
-    """);
-Check("探索の記録は画面の大きさと押したボタンを残す",
-    phoneLog[0] == "phone search side=right view=940x800 picked=通話 score=1145");
-Check("探索の記録は候補の位置と点数の内訳を残す",
-    phoneLog.Any(l => l.Contains("cand label=通話 top=14 left=860 w=36 h=36 off=0 score=1145")
-        && l.Contains("parts=label:1000,square:40,right:105")));
-Check("探索の記録は通話ボタンが外れた条件を残す",
-    phoneLog.Any(l => l.Contains("reject label=通話") && l.Contains("why=top")));
-Check("探索の記録は読めない結果でも落ちない",
-    PhoneSearchLog.Format("left", "not-json")[0].StartsWith("phone search side=left unreadable"));
 Check("通話ボタン待ちの間隔と上限", PhoneWait.IntervalMs == 250 && PhoneWait.TimeoutMs == 8000);
 Check("通話ボタン待ちの経過を残す",
     PhoneWait.Scan(2, "phone disabled label=通話 n=1") == "phone wait scan=2 phone disabled label=通話 n=1"
     && PhoneWait.Enabled(3) == "phone wait enabled scan=3"
     && PhoneWait.Timeout(32) == "phone wait timeout scans=32 intervalMs=250 limitMs=8000");
-var startLog = CallStartLog.Format(
-    "tray-call", "dedicated", "hit", 0, "",
-    12, 3, 80, 95, 110, 140, 0, 0,
-    400, 520, 520, 120, "avatar-ok", 18.2, 41.0, 64000,
-    CallStartLog.Tray(true, 0, "Parked"));
-Check("開始の計測は入口と待ちの内訳を1行に残す",
-    startLog.Contains("source=tray-call") && startLog.Contains("standby=hit")
-    && startLog.Contains("showMs=12") && startLog.Contains("waitChatMs=80")
-    && startLog.Contains("phoneWaitMs=0") && startLog.Contains("revealReason=avatar-ok")
-    && startLog.Contains("scriptBytes=64000")
-    && startLog.Contains("tray rightDedicated=1 rightW=0 leftPark=Parked"));
-var stillLog = CallStartLog.Format(
-    "tap", "current", "miss", 1, "miss-nav",
-    0, 0, 3390, 3390, 3468, 4609, 1109, 4,
-    5171, 6734, 6734, 1563, "avatar-ok", 10.1, 63.0, 53956,
-    "", true, 355);
-Check("開始の計測は静止画の使用と要求までの時間を残す",
-    stillLog.Contains("still=1") && stillLog.Contains("stillMs=355")
-    && startLog.Contains("still=0"));
 // ── 通話の不変条件（手順B）──
 var layout = new CallLayout();
 foreach (var w in new[] { 640.0, 830.0, 831.0, 929.0, 940.0, 1411.0 })
@@ -966,23 +898,6 @@ Check("開始前後で外形が変わったら失敗",
 Check("通話のあいだの手動リサイズは開始の違反にしない",
     CallInvariants.SizeChangedBetweenCalls(929, 875, 831, 873)
     && CallInvariants.CallTransitionKeepsOuter(831, 873, 831, 873));
-Check("開始の外形ログは変化が無い回も大きさを残す",
-    CallMeasureLog.OuterTransition("start", "app", 831, 873, 831, 873)
-        == "call window size start 831x873 source=app");
-Check("開始で外形が変わったらアプリ側の変化として残す",
-    CallMeasureLog.OuterTransition("start", "app", 929, 875, 831, 873)
-        .Contains("changed start") && CallMeasureLog.OuterTransition("start", "app", 929, 875, 831, 873)
-        .Contains("source=app"));
-Check("手動リサイズとアプリの変更はログで区別する",
-    CallMeasureLog.WindowSize("user", 929, 875, 831, 873, false).Contains("window size user")
-    && CallMeasureLog.WindowSize("app", 600, 800, 640, 800, true).Contains("window size app"));
-Check("終了ボタン探索の要約は候補数と不一致理由を残す",
-    CallMeasureLog.EndSearch(1, 0, "n=2 best=180 label=Mute microphone why=below-min min=400 parts=mute:-900 marked=0")
-        == "call end search poll=1 coverMs=0 n=2 best=180 label=Mute microphone why=below-min min=400 parts=mute:-900 marked=0");
-Check("通知音の再生は名前と発生元を残す",
-    CallMeasureLog.Chime("picked", "wake-picked", 40) == "chime play name=picked source=wake-picked vol=40"
-    && CallMeasureLog.Chime("call", "wake-call", 60) == "chime play name=call source=wake-call vol=60");
-
 // 通知音の波形。再生経路を差し替えても音の形が変わらないことを固定する。
 // 長さは 60ms＋20ms の無音＋100ms、1音の回は 90ms。継ぎ目で波形が
 // 跳ぶとビビリ音に聞こえるので、隣接差分は正弦波の理論上限以下にする。
@@ -1047,10 +962,5 @@ Check("開始の読み直しは描画の猶予のあと最大1回",
 Check("状態は待機から開始、通話、終了、待機へ戻る",
     CallPhaseMachine.Settled(CallPhaseMachine.End(CallPhaseMachine.Connected(
         CallPhaseMachine.Start(CallPhase.Standby)))) == CallPhase.Standby);
-Check("読み直しがあった回は理由も残す",
-    CallStartLog.Format("wake-word", "dedicated", "hit", 2, "not-drawn",
-        8, 2, 13500, 13546, 13640, 15000, 1400, 5,
-        15578, 17140, 17140, 1562, "avatar-ok", 20, 50, 64000)
-        .Contains("reload=2 reloadWhy=not-drawn"));
 Console.WriteLine(failed == 0 ? $"all {total} checks passed" : $"{failed}/{total} checks failed");
 return failed == 0 ? 0 : 1;
